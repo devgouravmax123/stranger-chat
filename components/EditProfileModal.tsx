@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { CANONICAL_INTERESTS, CANONICAL_GOALS } from "@/lib/interests";
 import { BACKEND_URL } from "@/lib/api-config";
 
@@ -18,8 +18,7 @@ export type UserProfile = {
 };
 
 type EditProfileModalProps = {
-  isOpen: boolean;
-  user: UserProfile | null;
+  user: UserProfile;
   onClose: () => void;
   onSave: (updatedProfile: UserProfile) => void;
 };
@@ -27,13 +26,10 @@ type EditProfileModalProps = {
 const avatars = ["🐶", "🐱", "🦊", "🐸", "🐼", "🐨", "🦁", "🐯", "🐰", "🦄"];
 
 export default function EditProfileModal({
-  isOpen,
   user,
   onClose,
   onSave,
 }: EditProfileModalProps) {
-  if (!isOpen || !user) return null;
-
   const [username, setUsername] = useState(user.username || "");
   const [age, setAge] = useState(user.age ? String(user.age) : "");
   const [gender, setGender] = useState(user.gender || "prefer-not-to-say");
@@ -47,19 +43,17 @@ export default function EditProfileModal({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
+    const previousFocus = document.activeElement;
+    closeButtonRef.current?.focus();
+    return () => {
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus();
       }
     };
-    if (isOpen) {
-      document.addEventListener("keydown", handleKeyDown);
-    }
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,6 +147,24 @@ export default function EditProfileModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-profile-modal-title"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onClose();
+          return;
+        }
+        if (event.key !== "Tab") return;
+        const controls = event.currentTarget.querySelectorAll<HTMLElement>("button:enabled, input:enabled, select:enabled");
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
       onClick={onClose}
     >
@@ -167,6 +179,7 @@ export default function EditProfileModal({
           <button
             type="button"
             onClick={onClose}
+            ref={closeButtonRef}
             aria-label="Close edit profile dialog"
             className="chirp-icon-button"
           >
@@ -174,177 +187,179 @@ export default function EditProfileModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4 overflow-y-auto flex-1 pr-1">
-          {/* Avatar Selection */}
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium">Avatar</legend>
-            <div className="flex flex-wrap gap-2">
-              {avatars.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setAvatar(item)}
-                  className="chirp-avatar-option"
-                  aria-pressed={avatar === item}
-                  aria-label={item}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+        <form onSubmit={handleSubmit} className="mt-4 flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+            {/* Avatar Selection */}
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium">Avatar</legend>
+              <div className="flex flex-wrap gap-2">
+                {avatars.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setAvatar(item)}
+                    className="chirp-avatar-option"
+                    aria-pressed={avatar === item}
+                    aria-label={item}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
 
-          {/* Username */}
-          <div>
-            <label htmlFor="edit-profile-username" className="block text-sm font-medium mb-2">
-              Username
-            </label>
-            <input
-              id="edit-profile-username"
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="e.g. Alex_Code"
-              maxLength={20}
-              className="chirp-field w-full"
-            />
-          </div>
-
-          {/* Age & Gender Grid */}
-          <div className="grid grid-cols-2 gap-3">
+            {/* Username */}
             <div>
-              <label htmlFor="edit-profile-age" className="block text-sm font-medium mb-2">
-                Age
+              <label htmlFor="edit-profile-username" className="block text-sm font-medium mb-2">
+                Username
               </label>
               <input
-                id="edit-profile-age"
-                type="number"
-                min={13}
-                max={100}
-                value={age}
-                onChange={(e) => setAge(e.target.value)}
-                placeholder="18"
+                id="edit-profile-username"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="e.g. Alex_Code"
+                maxLength={20}
                 className="chirp-field w-full"
               />
             </div>
 
-            <div>
-              <label htmlFor="edit-profile-gender" className="block text-sm font-medium mb-2">
-                Gender
-              </label>
-              <select
-                id="edit-profile-gender"
-                aria-label="Gender"
-                value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                className="chirp-select w-full"
-              >
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="non-binary">Non-binary</option>
-                <option value="prefer-not-to-say">Prefer not to say</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Language & Goal Grid */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="edit-profile-language" className="block text-sm font-medium mb-2">
-                Language
-              </label>
-              <select
-                id="edit-profile-language"
-                aria-label="Language"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-                className="chirp-select w-full"
-              >
-                <option>English</option>
-                <option>Hindi</option>
-                <option>Kannada</option>
-                <option>Telugu</option>
-                <option>Tamil</option>
-                <option>Spanish</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="edit-profile-goal" className="block text-sm font-medium mb-2">
-                Goal
-              </label>
-              <select
-                id="edit-profile-goal"
-                aria-label="Goal"
-                value={goal}
-                onChange={(e) => setGoal(e.target.value)}
-                className="chirp-select w-full"
-              >
-                {CANONICAL_GOALS.map((g) => (
-                  <option key={g.value} value={g.value}>
-                    {g.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Canonical Interests */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-foreground">
-                Interests
-              </label>
-              {selectedInterests.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedInterests([])}
-                  className="text-[11px] text-chirp-muted hover:text-foreground transition"
-                >
-                  Clear all
-                </button>
-              )}
-            </div>
-            <div className="chirp-interests mt-0!">
+            {/* Age & Gender Grid */}
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                {CANONICAL_INTERESTS.map((interest) => {
-                  const isSelected = selectedInterests.includes(interest);
-                  return (
-                    <button
-                      key={interest}
-                      type="button"
-                      onClick={() =>
-                        setSelectedInterests((prev) =>
-                          prev.includes(interest)
-                            ? prev.filter((i) => i !== interest)
-                            : [...prev, interest]
-                        )
-                      }
-                      aria-pressed={isSelected}
-                    >
-                      {interest}
-                    </button>
-                  );
-                })}
+                <label htmlFor="edit-profile-age" className="block text-sm font-medium mb-2">
+                  Age
+                </label>
+                <input
+                  id="edit-profile-age"
+                  type="number"
+                  min={13}
+                  max={100}
+                  value={age}
+                  onChange={(e) => setAge(e.target.value)}
+                  placeholder="18"
+                  className="chirp-field w-full"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="edit-profile-gender" className="block text-sm font-medium mb-2">
+                  Gender
+                </label>
+                <select
+                  id="edit-profile-gender"
+                  aria-label="Gender"
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  className="chirp-select w-full"
+                >
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="non-binary">Non-binary</option>
+                  <option value="prefer-not-to-say">Prefer not to say</option>
+                </select>
               </div>
             </div>
+
+            {/* Language & Goal Grid */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="edit-profile-language" className="block text-sm font-medium mb-2">
+                  Language
+                </label>
+                <select
+                  id="edit-profile-language"
+                  aria-label="Language"
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                  className="chirp-select w-full"
+                >
+                  <option>English</option>
+                  <option>Hindi</option>
+                  <option>Kannada</option>
+                  <option>Telugu</option>
+                  <option>Tamil</option>
+                  <option>Spanish</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="edit-profile-goal" className="block text-sm font-medium mb-2">
+                  Goal
+                </label>
+                <select
+                  id="edit-profile-goal"
+                  aria-label="Goal"
+                  value={goal}
+                  onChange={(e) => setGoal(e.target.value)}
+                  className="chirp-select w-full"
+                >
+                  {CANONICAL_GOALS.map((g) => (
+                    <option key={g.value} value={g.value}>
+                      {g.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Canonical Interests */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-foreground">
+                  Interests
+                </label>
+                {selectedInterests.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedInterests([])}
+                    className="text-[11px] text-chirp-muted hover:text-foreground transition"
+                  >
+                    Clear all
+                  </button>
+                )}
+              </div>
+              <div className="chirp-interests mt-0!">
+                <div>
+                  {CANONICAL_INTERESTS.map((interest) => {
+                    const isSelected = selectedInterests.includes(interest);
+                    return (
+                      <button
+                        key={interest}
+                        type="button"
+                        onClick={() =>
+                          setSelectedInterests((prev) =>
+                            prev.includes(interest)
+                              ? prev.filter((i) => i !== interest)
+                              : [...prev, interest]
+                          )
+                        }
+                        aria-pressed={isSelected}
+                      >
+                        {interest}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Feedback messages */}
+            {error && (
+              <div className="p-3 rounded-xl bg-chirp-error-surface border border-chirp-error-line text-xs text-chirp-error flex items-center gap-2">
+                <span>{error}</span>
+              </div>
+            )}
+
+            {success && (
+              <div className="p-3 rounded-xl bg-chirp-success-surface border border-chirp-success-line text-xs text-chirp-success flex items-center gap-2">
+                <span>Profile updated successfully!</span>
+              </div>
+            )}
           </div>
 
-          {/* Feedback messages */}
-          {error && (
-            <div className="p-3 rounded-xl bg-chirp-error-surface border border-chirp-error-line text-xs text-chirp-error flex items-center gap-2">
-              <span>{error}</span>
-            </div>
-          )}
-
-          {success && (
-            <div className="p-3 rounded-xl bg-chirp-success-surface border border-chirp-success-line text-xs text-chirp-success flex items-center gap-2">
-              <span>Profile updated successfully!</span>
-            </div>
-          )}
-
           {/* Buttons */}
-          <div className="pt-2 flex items-center justify-end gap-2">
+          <div className="mt-3 flex shrink-0 items-center justify-end gap-2 border-t border-chirp-line pt-3">
             <button
               type="button"
               onClick={onClose}

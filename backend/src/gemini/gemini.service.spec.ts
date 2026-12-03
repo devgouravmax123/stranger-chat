@@ -22,14 +22,13 @@ describe('GeminiService', () => {
       expect(suggestions).toEqual([]);
     });
 
-    it('should return empty array if client is not configured', async () => {
+    it('should report an unconfigured client as unavailable', async () => {
       vi.spyOn(service, 'ensureClientInitialized').mockReturnValue(false);
       (service as any).client = null;
 
-      const suggestions = await service.generateConversationSuggestions([
+      await expect(service.generateConversationSuggestions([
         { sender: 'me', text: 'Hello!' },
-      ]);
-      expect(suggestions).toEqual([]);
+      ])).rejects.toThrow('NOT_CONFIGURED');
     });
 
     it('should successfully parse valid JSON array of 3 suggestions from client', async () => {
@@ -103,6 +102,20 @@ describe('GeminiService', () => {
       await expect(
         service.generateConversationSuggestions([{ sender: 'me', text: 'Hi' }]),
       ).rejects.toThrow('RATE_LIMIT');
+    });
+
+    it('should report location restrictions without retrying another model', async () => {
+      const generateContent = vi.fn().mockRejectedValue({
+        status: 400,
+        message: 'User location is not supported for the API use.',
+      });
+      (service as any).client = { models: { generateContent } };
+      vi.spyOn(service, 'ensureClientInitialized').mockReturnValue(true);
+
+      await expect(
+        service.generateConversationSuggestions([{ sender: 'me', text: 'Hi' }]),
+      ).rejects.toThrow('LOCATION_UNSUPPORTED');
+      expect(generateContent).toHaveBeenCalledTimes(1);
     });
 
     it('should throw SERVICE_UNAVAILABLE on external API network failures', async () => {

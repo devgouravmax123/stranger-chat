@@ -86,7 +86,7 @@ export default function AppSidebar({
           <div
             className={`w-full ${
               settingsSubView === "privacy" ? "max-w-lg" : "max-w-sm"
-            } chirp-card p-6`}
+            } chirp-card max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 sm:p-6`}
             onClick={(e) => e.stopPropagation()}
           >
             {settingsSubView === "main" && (
@@ -311,7 +311,7 @@ export default function AppSidebar({
           onClick={() => setShowConfirmDelete(false)}
         >
           <div
-            className="chirp-card w-full max-w-sm p-6"
+            className="chirp-card max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto p-4 sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="pb-3 border-b border-chirp-line">

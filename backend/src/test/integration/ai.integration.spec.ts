@@ -51,6 +51,7 @@ describe('AI Suggestions Integration (HTTP + Controller + Service + Redis + DB)'
         generateContent: stubGenerateContent,
       },
     };
+    vi.spyOn(geminiService, 'ensureClientInitialized').mockReturnValue(true);
   }, 30000);
 
   afterAll(async () => {
@@ -192,7 +193,7 @@ describe('AI Suggestions Integration (HTTP + Controller + Service + Redis + DB)'
     await redisService.del(`ai:daily-usage:${testUserId}:${todayDate}`);
     await redisService.del(`ai:cooldown:${testUserId}`);
 
-    // Test TIMEOUT mapping (primary & fallback models)
+    // Test provider timeout mapping.
     stubGenerateContent.mockRejectedValue(new Error('GEMINI_TIMEOUT'));
 
     const timeoutRes = await request(app.getHttpServer())

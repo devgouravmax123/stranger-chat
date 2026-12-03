@@ -617,12 +617,12 @@ export default function AudioDiagnosticPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-6 font-sans">
+    <div className="h-full overflow-y-auto bg-zinc-950 p-4 font-sans text-zinc-100 sm:p-6">
       <div className="max-w-4xl mx-auto space-y-6">
-        <header className="border-b border-zinc-800 pb-4 flex items-center justify-between">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
           <div>
             <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-              <span className="text-indigo-400">🎙️</span> Chirp Deep Audio Diagnostic
+              <span className="text-indigo-400">🎙️</span> Chirp audio diagnostics
             </h1>
             <p className="text-xs text-zinc-400 mt-1">
               Deterministic verification suite for Microphone, Voice Notes, and WebRTC Video Call Audio.

@@ -30,6 +30,8 @@ export class ConversationSuggestionsDto {
 
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(9)
   @IsString({ each: true })
+  @MaxLength(150, { each: true })
   previousSuggestions?: string[];
 }

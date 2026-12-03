@@ -43,7 +43,7 @@ test.describe('Phase 10: Exhaustive Accessibility Suite (axe-core, keyboard, dia
     expect(discoverAudit.violations).toEqual([]);
 
     // 5. Friends View
-    await page.locator('aside button:has-text("Friends")').click();
+    await page.getByRole("navigation").getByRole("button", { name: "Friends", exact: true }).click();
     await page.waitForTimeout(600);
     const friendsAudit = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -60,6 +60,8 @@ test.describe('Phase 10: Exhaustive Accessibility Suite (axe-core, keyboard, dia
     await page.locator('[data-notification-trigger="true"]').click(); // close
 
     // 7. Settings Modal
+    const navToggle = page.getByRole('button', { name: 'Toggle Sidebar Navigation' });
+    if (await navToggle.getAttribute('aria-expanded') === 'false') await navToggle.click();
     await page.locator('aside button[title="Settings"]').click();
     await page.waitForTimeout(400);
     const settingsAudit = await new AxeBuilder({ page })
@@ -69,6 +71,8 @@ test.describe('Phase 10: Exhaustive Accessibility Suite (axe-core, keyboard, dia
     await page.locator('button[aria-label="Close application settings"]').click();
 
     // 8. Edit Profile Modal
+    const closeSidebar = page.getByRole('button', { name: 'Close sidebar' });
+    if (await closeSidebar.isVisible()) await closeSidebar.click();
     await page.locator('button[title="View profile details"]').click();
     await page.waitForTimeout(400);
     const editProfileAudit = await new AxeBuilder({ page })
@@ -93,13 +97,13 @@ test.describe('Phase 10: Exhaustive Accessibility Suite (axe-core, keyboard, dia
     const editModal = page.getByRole('dialog', { name: /edit your profile/i });
     await expect(editModal).toBeVisible();
 
-    // Verify Tab cycles inside the modal
+    const closeButton = editModal.getByRole('button', { name: 'Close edit profile dialog' });
+    const saveButton = editModal.getByRole('button', { name: 'Save Changes' });
+    await expect(closeButton).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(saveButton).toBeFocused();
     await page.keyboard.press('Tab');
-    const focusedInModal = await page.evaluate(() => {
-      const active = document.activeElement;
-      return active ? active.id || active.getAttribute('aria-label') || active.tagName : null;
-    });
-    expect(focusedInModal).toBeTruthy();
+    await expect(closeButton).toBeFocused();
 
     // Verify Escape closes the modal
     await page.keyboard.press('Escape');
@@ -139,8 +143,9 @@ test.describe('Phase 10: Exhaustive Accessibility Suite (axe-core, keyboard, dia
     const photoBtn = pageA.getByRole('button', { name: 'Attach media' });
     await expect(photoBtn).toBeVisible();
 
-    // Verify Sidebar Hamburger accessible label
-    const navToggle = pageA.getByRole('button', { name: /^Toggle Sidebar Navigation/ }).filter({ visible: true }).first();
+    // Visit the workspace to check global controls on both layouts.
+    await pageA.getByRole('button', { name: 'Back', exact: true }).click();
+    const navToggle = pageA.getByRole('button', { name: 'Toggle Sidebar Navigation' });
     await expect(navToggle).toBeVisible();
 
     // Verify Notifications button accessible label

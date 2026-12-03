@@ -9,7 +9,9 @@ test.describe('G & H. AI Suggestions, Media Attachments & Voice Recorder', () =>
     const pageB = await contextB.newPage();
 
     // Mock AI conversation suggestions endpoint in contextA to ensure 100% deterministic test without external API hits
+    let ideasRequests = 0;
     await pageA.route('**/ai/conversation-suggestions', async (route) => {
+      ideasRequests += 1;
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -34,6 +36,11 @@ test.describe('G & H. AI Suggestions, Media Attachments & Voice Recorder', () =>
     await pageB.getByRole('button', { name: 'Find a Stranger' }).click();
 
     await expect(pageA.getByRole('button', { name: 'End Chat' })).toBeVisible({ timeout: 15000 });
+    await pageA.getByRole('button', { name: 'Get ideas' }).click();
+    const starters = pageA.getByRole('list', { name: 'Conversation starters' });
+    await expect(starters.getByRole('button')).toHaveCount(3);
+    expect(ideasRequests).toBe(0);
+    await pageA.getByRole('button', { name: 'Toggle suggestions' }).click();
 
     // Send 3 messages to establish necessary conversational context for AI suggestions
     const inputA = pageA.getByPlaceholder('Type a message...');
@@ -66,14 +73,35 @@ test.describe('G & H. AI Suggestions, Media Attachments & Voice Recorder', () =>
     await pageA.getByText('What is your favorite hobby to unwind?').click();
     await expect(inputA).toHaveValue('What is your favorite hobby to unwind?');
 
-    // 2. Media: Verify Photo Attach Button & Hidden Input
+    // Accessory buttons give the draft more space on narrow screens.
     const photoBtn = pageA.getByRole('button', { name: 'Attach media' });
-    await expect(photoBtn).toBeVisible();
-
-    // 3. Voice Recorder: Verify Mic Button is rendered
-    await inputA.clear();
+    const emojiBtn = pageA.getByRole('button', { name: 'Emoji', exact: true });
     const micBtn = pageA.getByRole('button', { name: 'Record voice message' });
-    await expect(micBtn).toBeVisible();
+    const sendBtn = pageA.getByRole('button', { name: 'Send message' });
+    const isNarrow = await pageA.evaluate(() => window.innerWidth < 768);
+    await expect(sendBtn).toBeVisible();
+    await expect(micBtn).toBeHidden();
+    for (const control of [photoBtn, emojiBtn]) {
+      if (isNarrow) {
+        await expect(control).toBeHidden();
+      } else {
+        await expect(control).toBeVisible();
+      }
+    }
+
+    await inputA.clear();
+    for (const control of [photoBtn, emojiBtn, micBtn]) {
+      await expect(control).toBeVisible();
+    }
+    await expect(sendBtn).toBeHidden();
+
+    await inputA.fill('See you later!');
+    await sendBtn.click();
+    await expect(pageB.getByText('See you later!')).toBeVisible();
+    await expect(inputA).toHaveValue('');
+    for (const control of [photoBtn, emojiBtn, micBtn]) {
+      await expect(control).toBeVisible();
+    }
 
     await contextA.close();
     await contextB.close();

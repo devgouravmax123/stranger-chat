@@ -1,22 +1,47 @@
 "use client";
 
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BACKEND_URL } from "@/lib/api-config";
+import type { Message } from "./MessageList";
 
-type MessageLike = {
-  sender: string;
-  text?: string;
-  type?: string;
-};
+const starters = [
+  "What have you been enjoying lately?",
+  "What's a song you always come back to?",
+  "What do you like doing on a free afternoon?",
+  "What made you laugh this week?",
+  "Is there a place you'd love to visit?",
+  "What's a hobby you've always wanted to try?",
+  "What's a film or show you'd recommend?",
+  "What's something you're looking forward to?",
+  "What's one small thing that made your day better?",
+];
 
 type AiSuggestionsProps = {
   conversationId?: string | null;
-  messages: MessageLike[];
+  messages: Message[];
   currentUserId?: string;
   onSelectSuggestion: (suggestionText: string) => void;
   disabled?: boolean;
 };
+
+type Ideas = {
+  items: string[];
+  source: "ai" | "starters";
+  note?: string;
+};
+
+type SuggestionsResponse = {
+  suggestions?: unknown;
+  cooldownSeconds?: number;
+  cooldownRemaining?: number;
+  error?: string;
+};
+
+function isSuggestions(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length === 3 &&
+    value.every((item) => typeof item === "string" && item.trim().length > 0);
+}
 
 export default function AiSuggestions({
   conversationId,
@@ -25,296 +50,136 @@ export default function AiSuggestions({
   onSelectSuggestion,
   disabled = false,
 }: AiSuggestionsProps) {
-  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [ideas, setIdeas] = useState<Ideas | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [isExpanded, setIsExpanded] = useState(false);
+  const requestRef = useRef<AbortController | null>(null);
+  const previousIdeas = useRef<string[]>([]);
+  const starterIndex = useRef(0);
 
-  // References to protect against async race conditions and track per-match repetition
-  const conversationIdRef = useRef(conversationId);
-  conversationIdRef.current = conversationId;
+  useEffect(() => () => requestRef.current?.abort(), []);
 
-  const previousSuggestionsRef = useRef<string[]>([]);
-  const cooldownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // ==========================================
-  // CONVERSATION ISOLATION: RESET ON NEW MATCH
-  // ==========================================
   useEffect(() => {
-    setSuggestions([]);
-    setIsExpanded(false);
-    setIsLoading(false);
-    setErrorMessage(null);
-    setInfoMessage(null);
-    setCooldownSeconds(0);
-    previousSuggestionsRef.current = [];
-
-    if (cooldownTimerRef.current) {
-      clearInterval(cooldownTimerRef.current);
-    }
-  }, [conversationId]);
-
-  // ==========================================
-  // COOLDOWN COUNTDOWN TIMER
-  // ==========================================
-  useEffect(() => {
-    if (cooldownSeconds > 0) {
-      cooldownTimerRef.current = setInterval(() => {
-        setCooldownSeconds((prev) => {
-          if (prev <= 1) {
-            if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => {
-      if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
-    };
+    if (cooldownSeconds <= 0) return;
+    const timer = setTimeout(() => setCooldownSeconds((seconds) => seconds - 1), 1000);
+    return () => clearTimeout(timer);
   }, [cooldownSeconds]);
 
-  // Filter meaningful text messages (ignores audio, image, placeholder texts)
-  const getMeaningfulTextMessages = () => {
-    return (messages || []).filter((m) => {
-      if (!m || !m.text) return false;
-      if (m.type === "audio" || m.type === "image") return false;
-      const t = m.text.trim();
-      return (
-        t.length > 0 &&
-        t !== "📷 Photo message" &&
-        t !== "🎙️ Voice message"
-      );
-    });
-  };
+  function showStarters(note: string) {
+    const offset = starterIndex.current;
+    const items = starters.slice(offset, offset + 3);
+    starterIndex.current = (offset + 3) % starters.length;
+    setIdeas({ items, source: "starters", note });
+    setIsExpanded(true);
+  }
 
-  // ==========================================
-  // EXPLICIT USER ACTION: REFRESH IDEAS
-  // ==========================================
-  const handleFetchSuggestions = async () => {
-    if (isLoading || cooldownSeconds > 0 || disabled) return;
+  async function getIdeas() {
+    if (requestRef.current || cooldownSeconds > 0 || disabled) return;
 
-    const meaningfulTextMessages = getMeaningfulTextMessages();
+    const context = messages
+      .filter((message) => !message.deletedAt && (!message.type || message.type === "text") && message.text.trim())
+      .slice(-15)
+      .map(({ sender, text }) => ({ sender, text: text.trim().slice(0, 300) }));
 
-    // STATE 1: Empty chat (0 messages)
-    if (meaningfulTextMessages.length === 0) {
-      setErrorMessage(null);
-      setInfoMessage("Start chatting first, then I can suggest topics based on your conversation.");
+    if (context.length < 3) {
+      showStarters("Send three text messages to get ideas based on this chat.");
+      return;
+    }
+    if (!currentUserId) {
+      showStarters("AI ideas will be available once your session connects.");
       return;
     }
 
-    // STATE 2: Not enough context (1 or 2 messages)
-    if (meaningfulTextMessages.length < 3) {
-      setErrorMessage(null);
-      setInfoMessage("Chat a little more and I'll find some ideas for you.");
-      return;
-    }
-
-    // Capture match ID to guard against async race conditions
-    const activeMatchId = conversationId;
-
-    // Resolve authentic user ID (prefer prop, fallback to session/local storage)
-    const activeUserId =
-      currentUserId && currentUserId !== "me" && currentUserId !== "anonymous"
-        ? currentUserId
-        : typeof window !== "undefined"
-        ? sessionStorage.getItem("sc_user_id") ||
-          sessionStorage.getItem("sc_session_user_id") ||
-          localStorage.getItem("sc_auth_user_id") ||
-          localStorage.getItem("sc_last_user_id") ||
-          undefined
-        : undefined;
-
-    // STATE 4: Generating...
+    const request = new AbortController();
+    requestRef.current = request;
     setIsLoading(true);
-    setErrorMessage(null);
-    setInfoMessage(null);
-
-    const cleanedContext = meaningfulTextMessages.slice(-15).map((m) => ({
-      sender:
-        m.sender === "me" || (activeUserId && m.sender === activeUserId)
-          ? "me"
-          : "stranger",
-      text: m.text!.trim().slice(0, 300),
-    }));
 
     try {
-      const response = await fetch(
-        `${BACKEND_URL}/ai/conversation-suggestions`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            conversationId: activeMatchId || undefined,
-            messages: cleanedContext,
-            userId: activeUserId,
-            previousSuggestions: previousSuggestionsRef.current,
-          }),
-        }
-      );
+      const response = await fetch(`${BACKEND_URL}/ai/conversation-suggestions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(20000)]),
+        body: JSON.stringify({
+          conversationId: conversationId || undefined,
+          messages: context,
+          userId: currentUserId,
+          previousSuggestions: previousIdeas.current,
+        }),
+      });
+      const data: SuggestionsResponse = await response.json();
+      if (request.signal.aborted) return;
 
-      const data = await response.json();
-
-      // ASYNC RACE CONDITION GUARD:
-      // If user switched to another stranger match while request was in flight, discard response!
-      if (activeMatchId !== conversationIdRef.current) {
-        return;
-      }
-
-      // FAILURE: If request fails, show error and do NOT start cooldown
-      if (!response.ok) {
-        setIsLoading(false);
+      if (response.ok && isSuggestions(data.suggestions)) {
+        setIdeas({ items: data.suggestions, source: "ai" });
+        setIsExpanded(true);
+        previousIdeas.current = [...previousIdeas.current, ...data.suggestions].slice(-9);
+        setCooldownSeconds(data.cooldownSeconds ?? 10);
+      } else {
         if (response.status === 429 && data.cooldownRemaining) {
           setCooldownSeconds(data.cooldownRemaining);
-          setErrorMessage(
-            data.error || "Please wait before requesting new suggestions."
-          );
-        } else {
-          // Failure: NO cooldown, user can retry
-          setCooldownSeconds(0);
-          setErrorMessage(
-            data.error || "Couldn't generate suggestions right now. Please try again."
-          );
         }
-        return;
+        showStarters(response.status === 429 && data.error ? data.error : "AI ideas are unavailable right now.");
       }
-
-      if (data.message && (!data.suggestions || data.suggestions.length === 0)) {
-        setIsLoading(false);
-        setInfoMessage(data.message);
-        return;
-      }
-
-      // SUCCESS: Valid suggestions received!
-      if (Array.isArray(data.suggestions) && data.suggestions.length === 3) {
-        setSuggestions(data.suggestions);
-        setIsExpanded(true);
-        // Track suggestions to avoid repetition within this match
-        previousSuggestionsRef.current = [
-          ...previousSuggestionsRef.current,
-          ...data.suggestions,
-        ].slice(-9);
-
-        // ONLY START COOLDOWN ON SUCCESS (10s)
-        setCooldownSeconds(data.cooldownSeconds || 10);
-      } else {
-        setCooldownSeconds(0);
-        setErrorMessage("Couldn't generate suggestions right now. Please try again.");
-      }
-    } catch (err) {
-      if (activeMatchId === conversationIdRef.current) {
-        setCooldownSeconds(0);
-        setErrorMessage("Couldn't generate suggestions right now. Please try again.");
-      }
+    } catch {
+      if (!request.signal.aborted) showStarters("AI ideas are unavailable right now.");
     } finally {
-      if (activeMatchId === conversationIdRef.current) {
-        setIsLoading(false);
-      }
+      requestRef.current = null;
+      if (!request.signal.aborted) setIsLoading(false);
     }
-  };
-
-  const handleSuggestionClick = (text: string) => {
-    onSelectSuggestion(text);
-  };
+  }
 
   return (
-    <div className="border-t border-chirp-line bg-chirp-panel px-3 py-2 text-xs">
-      {/* Top action bar */}
-      <div className="flex items-center justify-between gap-2">
+    <section aria-label="Conversation ideas" className="shrink-0 border-t border-chirp-line bg-chirp-panel px-3 text-xs">
+      <div className="flex min-h-10 items-center justify-between gap-2">
         <span className="font-medium text-chirp-muted">Conversation ideas</span>
-
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={handleFetchSuggestions}
+            onClick={getIdeas}
             disabled={isLoading || cooldownSeconds > 0 || disabled}
-            className="chirp-text-button flex items-center gap-2"
-            title={
-              cooldownSeconds > 0
-                ? `Wait ${cooldownSeconds}s`
-                : "Get suggestions based on your conversation"
-            }
+            className="chirp-text-button"
+            title="AI ideas use recent text messages from this chat"
           >
-            {isLoading ? (
-              <>
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
-                <span>Generating...</span>
-              </>
-            ) : cooldownSeconds > 0 ? (
-              <span>Wait {cooldownSeconds}s</span>
-            ) : (
-              <span>{suggestions.length ? "Refresh ideas" : "Get ideas"}</span>
-            )}
+            {isLoading ? "Generating..." : cooldownSeconds > 0 ? `Wait ${cooldownSeconds}s` : ideas?.source === "ai" ? "Refresh ideas" : "Get ideas"}
           </button>
-
-          {suggestions.length > 0 && (
+          {ideas && (
             <button
               type="button"
               onClick={() => setIsExpanded(!isExpanded)}
-              className="rounded-md p-1 text-chirp-muted hover:bg-chirp-subtle hover:text-foreground"
-              title={isExpanded ? "Collapse suggestions" : "Expand suggestions"}
+              className="chirp-icon-button size-8!"
               aria-label="Toggle suggestions"
               aria-expanded={isExpanded}
+              title={isExpanded ? "Hide suggestions" : "Show suggestions"}
             >
               {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
           )}
         </div>
       </div>
-
-      {/* Info message: e.g. "Start chatting first..." or "Chat a little more..." */}
-      {infoMessage && (
-        <div className="mt-2 flex items-center justify-between rounded-lg bg-chirp-tint border border-chirp-line px-2.5 py-1.5 text-[11px] text-chirp-accent animate-fadeIn">
-          <span>{infoMessage}</span>
-          <button
-            type="button"
-            onClick={() => setInfoMessage(null)}
-            className="chirp-icon-button" aria-label="Dismiss message"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
-      {/* Error message: e.g. "Couldn't generate suggestions right now. Please try again." */}
-      {errorMessage && (
-        <div className="mt-2 flex items-center justify-between rounded-lg bg-chirp-error-surface border border-chirp-error-line px-2.5 py-1.5 text-[11px] text-chirp-error animate-fadeIn">
-          <span>{errorMessage}</span>
-          <button
-            type="button"
-            onClick={() => setErrorMessage(null)}
-            className="chirp-icon-button" aria-label="Dismiss error"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
-      {/* Suggestions List */}
-      {isExpanded && suggestions.length > 0 && (
-        <div className="mt-2">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {suggestions.map((item, index) => (
-              <button
-                key={index}
-                type="button"
-                onClick={() => handleSuggestionClick(item)}
-                disabled={disabled}
-                className="rounded-lg border border-chirp-line px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-chirp-subtle disabled:opacity-50"
-                title="Insert into message"
-              >
-                <span className="leading-snug">
-                  {item}
-                </span>
-              </button>
+      {isExpanded && ideas && (
+        <div className="max-h-[min(36dvh,13rem)] overflow-y-auto pb-2">
+          {ideas.note && <p role="status" className="mb-2 text-chirp-muted">{ideas.note}</p>}
+          <ul aria-label={ideas.source === "starters" ? "Conversation starters" : "AI suggestions"} className="grid gap-2 sm:grid-cols-3">
+            {ideas.items.map((idea, index) => (
+              <li key={index}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectSuggestion(idea);
+                    setIsExpanded(false);
+                  }}
+                  disabled={disabled}
+                  className="min-h-10 w-full rounded-lg border border-chirp-line px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-chirp-subtle disabled:opacity-50"
+                  title="Insert into message"
+                >
+                  {idea}
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
-    </div>
+    </section>
   );
 }

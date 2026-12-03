@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { CANONICAL_INTERESTS } from "@/lib/interests";
 import { BACKEND_URL } from "@/lib/api-config";
 import { Search, UserRound } from "lucide-react";
@@ -75,26 +75,26 @@ export default function DiscoverPeopleView({
 
   // Results & status state
   const [users, setUsers] = useState<DiscoverUserResult[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [sendingRequestIds, setSendingRequestIds] = useState<Record<string, boolean>>({});
 
-  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   // Fetch users with current filters from backend
   const fetchDiscoverUsers = useCallback(
-    async (overrideSearch?: string) => {
+    async (signal: AbortSignal) => {
       if (!currentUserId) return;
 
       setIsLoading(true);
       setErrorMessage("");
 
-      const queryParam = typeof overrideSearch === "string" ? overrideSearch : searchQuery;
+      const query = searchQuery.trim();
       const params = new URLSearchParams();
       params.set("userId", currentUserId);
 
-      if (queryParam.trim()) {
-        params.set("q", queryParam.trim());
+      if (query) {
+        params.set("q", query);
       }
       if (onlineOnly) {
         params.set("onlineOnly", "true");
@@ -107,17 +107,16 @@ export default function DiscoverPeopleView({
       }
 
       try {
-        const res = await fetch(`${BACKEND_URL}/friends/discover?${params.toString()}`);
+        const res = await fetch(`${BACKEND_URL}/friends/discover?${params.toString()}`, { signal });
         if (!res.ok) {
           throw new Error("Failed to discover users");
         }
         const data: DiscoverUserResult[] = await res.json();
-        setUsers(data);
-      } catch (err: any) {
-        console.error("Error discovering users:", err);
-        setErrorMessage("Could not load users right now. Please try again.");
+        if (!signal.aborted) setUsers(data);
+      } catch {
+        if (!signal.aborted) setErrorMessage("Could not load people.");
       } finally {
-        setIsLoading(false);
+        if (!signal.aborted) setIsLoading(false);
       }
     },
     [currentUserId, searchQuery, onlineOnly, genderFilter, selectedInterests]
@@ -125,20 +124,13 @@ export default function DiscoverPeopleView({
 
   // Trigger search whenever filters change (with debounce on text query)
   useEffect(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-
-    debounceTimerRef.current = setTimeout(() => {
-      fetchDiscoverUsers();
-    }, 280);
-
+    const request = new AbortController();
+    const timer = setTimeout(() => fetchDiscoverUsers(request.signal), 280);
     return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
+      clearTimeout(timer);
+      request.abort();
     };
-  }, [fetchDiscoverUsers]);
+  }, [fetchDiscoverUsers, retryCount]);
 
   // Toggle single interest
   const toggleInterest = (interest: string) => {
@@ -249,13 +241,18 @@ export default function DiscoverPeopleView({
         </section>
 
         {errorMessage ? (
-          <p className="chirp-directory-error" role="alert">{errorMessage}</p>
+          <div className="chirp-directory-error flex flex-wrap items-center justify-between gap-2">
+            <p role="alert">{errorMessage}</p>
+            <button type="button" className="chirp-button chirp-button-outline" onClick={() => setRetryCount((count) => count + 1)}>
+              Try again
+            </button>
+          </div>
         ) : isLoading ? (
           <p className="chirp-empty-state" role="status">Loading people...</p>
         ) : users.length === 0 ? (
           <div className="chirp-empty-state">
             <h2>No people found</h2>
-            <p>Try a different username or clear your filters.</p>
+            {hasActiveFilters && <p>Try a different username or clear your filters.</p>}
           </div>
         ) : (
           <section className="chirp-directory-results" aria-labelledby="directory-heading">

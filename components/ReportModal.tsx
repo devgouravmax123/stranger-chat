@@ -49,7 +49,7 @@ export default function ReportModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md chirp-card p-6"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto chirp-card p-4 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         {isSubmitted ? (

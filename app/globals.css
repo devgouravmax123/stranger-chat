@@ -450,6 +450,7 @@ button:disabled { cursor: default; }
 .chirp-directory-results { margin-top: 24px; }
 .chirp-directory-results h2, .chirp-list-heading h2 { display: flex; align-items: center; gap: 8px; }
 .chirp-directory-results h2 { margin-bottom: 12px; font-size: 1.05rem; font-weight: 680; }
+.chirp-member-list { container: chirp-members / inline-size; }
 .chirp-member { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 12px 16px; }
 .chirp-member + .chirp-member { border-top: 1px solid var(--chirp-line); }
 .chirp-member-details { display: flex; align-items: center; gap: 12px; }
@@ -482,6 +483,12 @@ button:disabled { cursor: default; }
   .chirp-directory-tools { grid-template-columns: 1fr; }
 }
 @media (width < 48rem) {
+  .chirp-composer[data-has-draft] .chirp-composer-accessory { display: none; }
+  .chirp-composer input[type="text"]:focus-visible {
+    outline-offset: 1px;
+    border-color: transparent;
+    box-shadow: none;
+  }
   .chirp-chat-actions .chirp-chat-theme-toggle { display: inline-grid; }
   .chirp-header { display: grid; grid-template-columns: 1fr auto; min-height: 60px; height: auto; gap: 0 7px; }
   .chirp-header-start { gap: 8px; }
@@ -604,7 +611,7 @@ button:disabled { cursor: default; }
 .chirp-message-list > div { min-width: 0; }
 .chirp-chat-frame input:not([type="range"]) { font-size: 1rem; }
 
-@media (max-width: 680px) {
+@container chirp-members (max-width: 31rem) {
   .chirp-member { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .chirp-member footer { grid-column: 1; flex-wrap: wrap; }
 }

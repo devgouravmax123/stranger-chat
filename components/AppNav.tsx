@@ -1,4 +1,4 @@
-export type SidebarTab = "chat" | "friends" | "discover" | "search-friends";
+export type SidebarTab = "chat" | "friends" | "discover";
 
 const links = [
   { tab: "chat", label: "Chat", title: "Stranger Chat" },
@@ -21,7 +21,7 @@ export default function AppNav({ activeTab, onSelectTab, pendingRequests = 0, la
           key={tab}
           type="button"
           title={title}
-          aria-current={activeTab === tab || (activeTab === "search-friends" && tab === "discover") ? "page" : undefined}
+          aria-current={activeTab === tab ? "page" : undefined}
           onClick={() => onSelectTab(tab)}
         >
           <span>{label}</span>

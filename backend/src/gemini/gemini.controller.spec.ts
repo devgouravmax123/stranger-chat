@@ -337,5 +337,19 @@ describe('GeminiController (API)', () => {
 
       expect(res.body.error).toContain("Couldn't generate suggestions right now");
     });
+
+    it('should release quota and avoid starting cooldown if Gemini is not configured', async () => {
+      mockGeminiService.generateConversationSuggestions.mockRejectedValue(new Error('NOT_CONFIGURED'));
+
+      const res = await request(app.getHttpServer())
+        .post('/ai/conversation-suggestions')
+        .send({ userId: 'usr_valid', messages: validMessages })
+        .expect(503);
+
+      expect(res.body.code).toBe('AI_NOT_CONFIGURED');
+      expect(mockRedisService.decr).toHaveBeenCalledWith(expect.stringMatching(/^ai:daily-usage:usr_valid:/));
+      expect(mockRedisService.decr).toHaveBeenCalledWith('ai:global:inflight');
+      expect(mockRedisService.set).not.toHaveBeenCalled();
+    });
   });
 });

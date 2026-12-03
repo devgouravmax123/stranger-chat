@@ -234,9 +234,9 @@ sequenceDiagram
 - **Media Path:** Direct peer-to-peer connection utilizing Google STUN servers (`stun:stun.l.google.com:19302`). Audio and video streams bypass backend servers completely.
 
 ### 5. Gemini AI Conversation Assistance
-- **Trigger:** On demand or after conversation lulls, client calls `POST /ai/conversation-suggestions`.
+- **Trigger:** The user can open starter prompts at any time. After three text messages, requesting ideas calls `POST /ai/conversation-suggestions` with recent text. The app shows starter prompts if the AI request fails.
 - **Sanitization:** Backend pulls the last up to 15 text messages (truncated to 300 characters each), strips private metadata, and supplies a context prompt to the Google Gemini model.
-- **Safety & Cooldown:** Server limits requests to 1 call per 10 seconds per user and 5 calls per match session, with a fallback from `gemini-3.1-flash-lite` to `gemini-3.6-flash` upon transient provider errors.
+- **Safety & Cooldown:** Server limits requests to 1 call per 10 seconds per user and 5 calls per user per day, with a fallback from `gemini-3.1-flash-lite` to `gemini-3.6-flash` upon transient provider errors.
 
 ---
 
@@ -284,7 +284,7 @@ chirp/
 │   ├── NotificationDropdown.tsx  # In-app notifications menu
 │   ├── ProfileSetup.tsx          # Initial visitor profile setup screen
 │   ├── ReportModal.tsx           # User safety and reporting modal
-│   ├── SearchFriendsView.tsx     # Friend discovery & query panel
+│   ├── DiscoverPeopleView.tsx   # Friend discovery and search
 │   ├── UserProfileModal.tsx      # Member details and public bio viewer
 │   ├── VideoCallOverlay.tsx      # Fullscreen WebRTC video grid overlay
 │   └── VoiceRecorder.tsx         # Voice note audio recorder & visualizer
@@ -416,7 +416,7 @@ erDiagram
 | `PUT` | `/friends/request/:id/accept` | Bearer Token | Accept incoming friend invitation |
 | `POST`| `/media/presigned-upload` | Bearer Token | Request Backblaze B2 S3 presigned PUT URL |
 | `GET` | `/media/presigned-download/:id` | Bearer Token | Request Backblaze B2 S3 presigned GET URL |
-| `POST`| `/ai/conversation-suggestions` | Bearer Token | Request Gemini conversation topic starters |
+| `POST`| `/ai/conversation-suggestions` | User ID | Request Gemini conversation ideas |
 | `GET` | `/notifications/:userId` | No | Fetch persistent notification feed |
 
 ### WebSocket / Socket.IO Protocol

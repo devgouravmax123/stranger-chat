@@ -15,7 +15,7 @@ function ComposerEmojiPicker({ onEmojiClick }: { onEmojiClick: (emoji: EmojiClic
     <EmojiPicker
       onEmojiClick={onEmojiClick}
       width="100%"
-      height={320}
+      height="min(320px, 44dvh)"
       theme={theme === "dark" ? Theme.DARK : Theme.LIGHT}
       previewConfig={{ showPreview: false }}
     />
@@ -62,6 +62,13 @@ export default function MessageInput({
   const voiceRecorderRef = useRef<VoiceRecorderHandle | null>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
+  const hasDraft = message.trim().length > 0 || !!attachedFile;
+
+  const closeEmojiPickerOnMobile = () => {
+    if (showEmojiPicker && window.matchMedia("(width < 48rem)").matches) {
+      setShowEmojiPicker(false);
+    }
+  };
 
   // ==========================================
   // TYPING DEBOUNCE LOGIC
@@ -70,6 +77,7 @@ export default function MessageInput({
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setMessage(val);
+    closeEmojiPickerOnMobile();
 
     if (val.trim() !== "") {
       if (!isTypingRef.current && onTypingStart) {
@@ -120,6 +128,7 @@ export default function MessageInput({
 
   const handleEmojiClick = (emojiData: EmojiClickData) => {
     setMessage(message + emojiData.emoji);
+    closeEmojiPickerOnMobile();
   };
 
   // ==========================================
@@ -235,13 +244,13 @@ export default function MessageInput({
   };
 
   return (
-    <div className="border-t border-chirp-line bg-chirp-panel p-2 sm:p-3 safe-bottom shrink-0">
+    <div className="chirp-composer border-t border-chirp-line bg-chirp-panel p-2 sm:p-3 safe-bottom shrink-0" data-has-draft={hasDraft || undefined}>
       {/* ====================================== */}
       {/* REPLY PREVIEW BAR */}
       {/* ====================================== */}
 
       {replyingTo && (
-        <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl bg-background px-3 py-2 border-l-4 border-indigo-500 border border-chirp-line animate-fadeIn text-foreground">
+        <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-chirp-line bg-chirp-subtle px-3 py-2 text-foreground">
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-bold text-chirp-accent">
               ↩ Replying to {replyingTo.sender === "me" ? "yourself" : "Stranger"}
@@ -268,7 +277,7 @@ export default function MessageInput({
       {/* ====================================== */}
 
       {showEmojiPicker && (
-        <div className="mb-3 rounded-2xl overflow-hidden border border-chirp-line">
+        <div className="chirp-composer-accessory mb-3 rounded-2xl overflow-hidden border border-chirp-line">
           <ComposerEmojiPicker onEmojiClick={handleEmojiClick} />
         </div>
       )}
@@ -346,8 +355,6 @@ export default function MessageInput({
       {/* ====================================== */}
 
       {(() => {
-        const hasText = message.trim().length > 0;
-        const hasInput = hasText || !!attachedFile;
         const isVoiceActive = voiceRecordingState !== "idle";
 
         return (
@@ -365,12 +372,11 @@ export default function MessageInput({
 
             {/* When not recording/previewing voice, render the standard text composer */}
             <div className={isVoiceActive ? "hidden" : "flex items-center gap-1.5 sm:gap-2"}>
-              {/* EMOJI ICON (Always visible on desktop in idle & typing states) */}
               <button
                 type="button"
                 onClick={() => setShowEmojiPicker((previous) => !previous)}
                 disabled={disabled}
-                className="chirp-icon-button"
+                className="chirp-icon-button chirp-composer-accessory"
                 aria-label="Emoji"
               >
                 <Smile size={19} />
@@ -381,7 +387,7 @@ export default function MessageInput({
                   type="button"
                   onClick={handlePhotoClick}
                   disabled={disabled}
-                  className="chirp-icon-button"
+                  className="chirp-icon-button chirp-composer-accessory"
                   title="Send photo"
                   aria-label="Attach media"
                 >
@@ -415,7 +421,7 @@ export default function MessageInput({
                 />
 
                 {/* EMBEDDED IDLE MIC TRIGGER (Inside composer right side when input is empty and voice is idle) */}
-                {!hasInput && !isVoiceActive && (
+                {!hasDraft && !isVoiceActive && (
                   <div className="absolute right-1 sm:right-1.5 flex items-center justify-center">
                     <button
                       type="button"
@@ -439,7 +445,7 @@ export default function MessageInput({
                 )}
 
                 {/* WHATSAPP-STYLE RIGHT ARROW SEND BUTTON (Inside composer right side when typing on both mobile & desktop) */}
-                {hasInput && (
+                {hasDraft && (
                   <button
                     type="button"
                     onClick={handleSend}

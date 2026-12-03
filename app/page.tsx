@@ -19,7 +19,6 @@ import MatchWorkspace from "@/components/MatchWorkspace";
 import Image from "next/image";
 import { ArrowLeft, Search, UserRound, UserRoundMinus, Video } from "lucide-react";
 import type { SidebarTab } from "@/components/AppNav";
-import SearchFriendsView from "@/components/SearchFriendsView";
 import DiscoverPeopleView from "@/components/DiscoverPeopleView";
 import IncomingCallModal from "@/components/IncomingCallModal";
 import CallingModal from "@/components/CallingModal";
@@ -70,7 +69,6 @@ export type AppView =
   | "stranger-chat"
   | "friends"
   | "discover"
-  | "search-friends"
   | "friend-chat";
 
 type MatchPreferences = {
@@ -3731,6 +3729,7 @@ export default function Home() {
         onReplyMessage={(msg) => setFriendReplyingTo(msg)}
       />
       <AiSuggestions
+        key={friendRoomId || friendChatId || selectedFriend?.id}
         conversationId={friendRoomId || friendChatId || selectedFriend?.id}
         messages={friendMessages}
         currentUserId={userId || undefined}
@@ -3768,14 +3767,14 @@ export default function Home() {
 
       {/* Real-time typing indicator */}
       {strangerTyping && (
-        <div className="px-6 py-1.5 text-xs text-chirp-muted animate-pulse bg-background flex items-center gap-1.5 border-t border-chirp-line">
-          <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 animate-ping" />
+        <div role="status" className="border-t border-chirp-line px-4 py-1.5 text-xs text-chirp-muted">
           Stranger is typing...
         </div>
       )}
 
       {/* AI Conversation Suggestions */}
       <AiSuggestions
+        key={strangerRoomId || strangerUserId}
         conversationId={strangerRoomId || strangerUserId}
         messages={messages}
         currentUserId={userId || undefined}
@@ -3812,7 +3811,7 @@ export default function Home() {
   // ==========================================
 
   const activeTab: SidebarTab =
-    currentView === "discover" || currentView === "search-friends" ? "discover"
+    currentView === "discover" ? "discover"
       : currentView === "friends" || currentView === "friend-chat" ? "friends" : "chat";
 
   const openDiscover = () => {
@@ -3826,7 +3825,7 @@ export default function Home() {
       if (searchRequestedRef.current) handleCancelSearch();
       setSearchQuery("");
       openFriends();
-    } else if (tab === "discover" || tab === "search-friends") {
+    } else if (tab === "discover") {
       openDiscover();
     } else if (strangerRoomId && strangerStatus !== "disconnected") {
       if (currentView !== "stranger-chat") navigateTo("stranger-chat");
@@ -4048,7 +4047,7 @@ export default function Home() {
           )}
 
           {/* VIEW: DISCOVER PEOPLE DIRECTORY */}
-          {(currentView === "discover" || currentView === "search-friends") && (
+          {currentView === "discover" && (
             <DiscoverPeopleView
               currentUserId={userId || ""}
               onOpenProfile={(targetUserId) => openUserProfile(targetUserId)}
@@ -4186,24 +4185,25 @@ export default function Home() {
       </div>
 
       {/* Edit Profile Modal */}
-      <EditProfileModal
-        isOpen={isEditProfileOpen}
-        user={currentUserProfile}
-        onClose={() => setIsEditProfileOpen(false)}
-        onSave={(updatedProfile) => {
-          setCurrentUserProfile(updatedProfile);
-          if (Array.isArray(updatedProfile.interests)) {
-            setInterests(updatedProfile.interests);
-          }
-          if (updatedProfile.language) {
-            setLanguage(updatedProfile.language);
-          }
-          if (updatedProfile.goal) {
-            setGoal(updatedProfile.goal);
-          }
-          showNotification("Profile updated successfully!");
-        }}
-      />
+      {isEditProfileOpen && currentUserProfile && (
+        <EditProfileModal
+          user={currentUserProfile}
+          onClose={() => setIsEditProfileOpen(false)}
+          onSave={(updatedProfile) => {
+            setCurrentUserProfile(updatedProfile);
+            if (Array.isArray(updatedProfile.interests)) {
+              setInterests(updatedProfile.interests);
+            }
+            if (updatedProfile.language) {
+              setLanguage(updatedProfile.language);
+            }
+            if (updatedProfile.goal) {
+              setGoal(updatedProfile.goal);
+            }
+            showNotification("Profile updated successfully!");
+          }}
+        />
+      )}
 
       {/* Report Modal */}
       <ReportModal

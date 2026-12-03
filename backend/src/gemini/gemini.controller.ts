@@ -7,9 +7,7 @@ import {
   HttpStatus,
   Logger,
   Post,
-  Req,
 } from '@nestjs/common';
-import type { Request } from 'express';
 import { PrismaService } from '../prisma.service.js';
 import { RedisService } from '../redis/redis.service.js';
 import { ConversationSuggestionsDto } from './dto/conversation-suggestions.dto.js';
@@ -29,7 +27,6 @@ export class GeminiController {
   @HttpCode(HttpStatus.OK)
   async getSuggestions(
     @Body() dto: ConversationSuggestionsDto,
-    @Req() req: Request,
   ) {
     const conversationId = dto.conversationId?.trim() || 'unknown';
 
@@ -201,7 +198,7 @@ export class GeminiController {
 
     // 7. Concurrency Admission Gate (Max 4 in-flight simultaneous Gemini requests)
     const inflightKey = 'ai:global:inflight';
-    const inflightCount = await this.redisService.incr(inflightKey, 15);
+    const inflightCount = await this.redisService.incr(inflightKey, 25);
     if (inflightCount > 4) {
       await this.redisService.decr(inflightKey);
       this.logger.warn(`[AI Suggestions] Admission gate saturated (${inflightCount} in-flight)`);
@@ -214,28 +211,24 @@ export class GeminiController {
     }
 
     // 8. Atomic User Quota Reservation (Race-condition safe under multi-tab / concurrent clicks)
-    const reservedDaily = await this.redisService.incr(userDailyKey, 86400 * 2);
-    if (reservedDaily > dailyLimit) {
-      await this.redisService.decr(userDailyKey);
-      this.logger.warn(
-        `[AI Quota] Atomic limit exceeded for ${validUserId}: ${reservedDaily} > ${dailyLimit}`,
-      );
-      throw new HttpException(
-        {
-          error: `You've reached your daily limit of ${dailyLimit} suggestion requests. Please try again tomorrow.`,
-        },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-
-    // 9. Execute Gemini Call with Safe Resource Release & Rollback on Error
+    let quotaReserved = false;
     try {
+      const reservedDaily = await this.redisService.incr(userDailyKey, 86400 * 2);
+      quotaReserved = true;
+      if (reservedDaily > dailyLimit) {
+        throw new HttpException(
+          { error: `You've reached your daily limit of ${dailyLimit} suggestion requests. Please try again tomorrow.` },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+
       this.logger.log(`[AI Suggestions] geminiCalled: true`);
       const suggestions = await this.geminiService.generateConversationSuggestions(
         meaningfulMessages,
         conversationId,
         dto.previousSuggestions,
       );
+      if (suggestions.length !== 3) throw new Error('MALFORMED_RESPONSE');
 
       // On SUCCESS:
       // A) Keep the reserved quota slot
@@ -263,8 +256,15 @@ export class GeminiController {
       this.logger.error(`[AI Suggestions] geminiSuccess: false - ${err.message}`);
 
       // Rollback the reserved user daily quota so user is not penalized for failures
-      await this.redisService.decr(userDailyKey);
-      this.logger.log(`[AI Quota] Rolled back quota reservation for ${validUserId}`);
+      if (quotaReserved) await this.redisService.decr(userDailyKey);
+      if (err instanceof HttpException) throw err;
+
+      if (err.message === 'NOT_CONFIGURED' || err.message === 'LOCATION_UNSUPPORTED') {
+        throw new HttpException(
+          { error: 'AI suggestions are temporarily unavailable.', code: `AI_${err.message}` },
+          HttpStatus.SERVICE_UNAVAILABLE,
+        );
+      }
 
       // Handle failure cases specifically
       if (err.message === 'RATE_LIMIT') {
