@@ -113,7 +113,7 @@ test.describe('B. Profile Creation & Validation Flow', () => {
     const sidebarToggle = page.getByRole('button', { name: 'Toggle Sidebar Navigation' });
     await sidebarToggle.click();
 
-    const editPreferencesBtn = page.locator('button[title="Edit Preferences"]');
+    const editPreferencesBtn = page.locator('aside').getByRole('button', { name: 'Edit Profile' });
     await expect(editPreferencesBtn).toBeVisible();
     await editPreferencesBtn.click();
 

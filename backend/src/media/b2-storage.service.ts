@@ -32,6 +32,9 @@ export class B2StorageService {
           secretAccessKey,
         },
         forcePathStyle: true,
+        // The browser supplies the encrypted body after the PUT URL is signed.
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+        responseChecksumValidation: 'WHEN_REQUIRED',
       });
       this.isConfigured = true;
       this.logger.log('B2StorageService initialized with S3-compatible Backblaze B2 client.');

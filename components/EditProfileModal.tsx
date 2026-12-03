@@ -155,13 +155,13 @@ export default function EditProfileModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md max-h-[90vh] flex flex-col bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-2xl text-zinc-100 overflow-hidden relative"
+        className="w-full max-w-md max-h-[90vh] flex flex-col bg-chirp-panel border border-chirp-line rounded-3xl p-5 sm:p-6 shadow-2xl text-foreground overflow-hidden relative"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-zinc-800 shrink-0">
+        <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-chirp-line shrink-0">
           <div className="flex items-center gap-2">
             <span className="text-xl">⚙️</span>
-            <h2 id="edit-profile-modal-title" className="text-lg font-bold text-white tracking-tight">
+            <h2 id="edit-profile-modal-title" className="text-lg font-bold text-foreground tracking-tight">
               Edit Your Profile
             </h2>
           </div>
@@ -169,7 +169,7 @@ export default function EditProfileModal({
             type="button"
             onClick={onClose}
             aria-label="Close edit profile dialog"
-            className="h-8 w-8 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white flex items-center justify-center transition"
+            className="h-8 w-8 rounded-full bg-chirp-subtle hover:bg-chirp-subtle text-chirp-muted hover:text-foreground flex items-center justify-center transition"
           >
             ✕
           </button>
@@ -178,10 +178,10 @@ export default function EditProfileModal({
         <form onSubmit={handleSubmit} className="mt-4 space-y-4 overflow-y-auto flex-1 pr-1">
           {/* Avatar Selection */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-chirp-muted mb-2">
               Choose Avatar
             </label>
-            <div className="flex flex-wrap gap-2 justify-center py-2 bg-zinc-950/60 rounded-2xl border border-zinc-800/80 p-2">
+            <div className="flex flex-wrap gap-2 justify-center py-2 bg-background rounded-2xl border border-chirp-line p-2">
               {avatars.map((item) => (
                 <button
                   key={item}
@@ -189,8 +189,8 @@ export default function EditProfileModal({
                   onClick={() => setAvatar(item)}
                   className={`w-11 h-11 rounded-2xl text-2xl flex items-center justify-center transition ${
                     avatar === item
-                      ? "bg-zinc-800 border-2 border-indigo-500 scale-105 shadow-md shadow-indigo-500/20"
-                      : "bg-zinc-900/80 border border-zinc-800 hover:border-zinc-600 opacity-75 hover:opacity-100"
+                      ? "bg-chirp-subtle border-2 border-indigo-500 scale-105 shadow-md shadow-indigo-500/20"
+                      : "bg-chirp-panel border border-chirp-line hover:border-chirp-line opacity-75 hover:opacity-100"
                   }`}
                 >
                   {item}
@@ -201,7 +201,7 @@ export default function EditProfileModal({
 
           {/* Username */}
           <div>
-            <label htmlFor="edit-profile-username" className="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">
+            <label htmlFor="edit-profile-username" className="block text-xs font-semibold uppercase tracking-wider text-foreground mb-1.5">
               Username
             </label>
             <input
@@ -211,14 +211,14 @@ export default function EditProfileModal({
               onChange={(e) => setUsername(e.target.value)}
               placeholder="e.g. Alex_Code"
               maxLength={20}
-              className="w-full rounded-xl bg-zinc-950 border border-zinc-700/80 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+              className="w-full rounded-xl bg-background border border-chirp-line px-4 py-2.5 text-sm text-foreground placeholder-chirp-muted outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
             />
           </div>
 
           {/* Age & Gender Grid */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="edit-profile-age" className="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">
+              <label htmlFor="edit-profile-age" className="block text-xs font-semibold uppercase tracking-wider text-foreground mb-1.5">
                 Age
               </label>
               <input
@@ -229,12 +229,12 @@ export default function EditProfileModal({
                 value={age}
                 onChange={(e) => setAge(e.target.value)}
                 placeholder="18"
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-700/80 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                className="w-full rounded-xl bg-background border border-chirp-line px-4 py-2.5 text-sm text-foreground placeholder-chirp-muted outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
               />
             </div>
 
             <div>
-              <label htmlFor="edit-profile-gender" className="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">
+              <label htmlFor="edit-profile-gender" className="block text-xs font-semibold uppercase tracking-wider text-foreground mb-1.5">
                 Gender
               </label>
               <select
@@ -242,7 +242,7 @@ export default function EditProfileModal({
                 aria-label="Gender"
                 value={gender}
                 onChange={(e) => setGender(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-700/80 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                className="w-full rounded-xl bg-background border border-chirp-line px-3 py-2.5 text-sm text-foreground outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
               >
                 <option value="male">Male</option>
                 <option value="female">Female</option>
@@ -255,7 +255,7 @@ export default function EditProfileModal({
           {/* Language & Goal Grid */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="edit-profile-language" className="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">
+              <label htmlFor="edit-profile-language" className="block text-xs font-semibold uppercase tracking-wider text-foreground mb-1.5">
                 Language
               </label>
               <select
@@ -263,7 +263,7 @@ export default function EditProfileModal({
                 aria-label="Language"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-700/80 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                className="w-full rounded-xl bg-background border border-chirp-line px-3 py-2.5 text-sm text-foreground outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
               >
                 <option>English</option>
                 <option>Hindi</option>
@@ -275,7 +275,7 @@ export default function EditProfileModal({
             </div>
 
             <div>
-              <label htmlFor="edit-profile-goal" className="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">
+              <label htmlFor="edit-profile-goal" className="block text-xs font-semibold uppercase tracking-wider text-foreground mb-1.5">
                 Goal
               </label>
               <select
@@ -283,7 +283,7 @@ export default function EditProfileModal({
                 aria-label="Goal"
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-700/80 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                className="w-full rounded-xl bg-background border border-chirp-line px-3 py-2.5 text-sm text-foreground outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
               >
                 {CANONICAL_GOALS.map((g) => (
                   <option key={g.value} value={g.value}>
@@ -297,20 +297,20 @@ export default function EditProfileModal({
           {/* Canonical Interests */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-300">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-foreground">
                 Interests
               </label>
               {selectedInterests.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setSelectedInterests([])}
-                  className="text-[11px] text-zinc-400 hover:text-white transition"
+                  className="text-[11px] text-chirp-muted hover:text-foreground transition"
                 >
                   Clear all
                 </button>
               )}
             </div>
-            <div className="flex flex-wrap gap-1.5 p-2 bg-zinc-950/60 rounded-2xl border border-zinc-800/80 max-h-36 overflow-y-auto">
+            <div className="flex flex-wrap gap-1.5 p-2 bg-background rounded-2xl border border-chirp-line max-h-36 overflow-y-auto">
               {CANONICAL_INTERESTS.map((interest) => {
                 const isSelected = selectedInterests.includes(interest);
                 return (
@@ -327,7 +327,7 @@ export default function EditProfileModal({
                     className={`px-3 py-1 rounded-xl text-xs font-medium border transition ${
                       isSelected
                         ? "bg-indigo-600 text-white border-indigo-500 shadow-xs shadow-indigo-600/30"
-                        : "bg-zinc-900/80 text-zinc-400 border-zinc-800 hover:border-zinc-700 hover:text-zinc-200"
+                        : "bg-chirp-panel text-chirp-muted border-chirp-line hover:border-chirp-line hover:text-foreground"
                     }`}
                   >
                     #{interest}
@@ -339,14 +339,14 @@ export default function EditProfileModal({
 
           {/* Feedback messages */}
           {error && (
-            <div className="p-3 rounded-xl bg-red-950/60 border border-red-800/80 text-xs text-red-300 flex items-center gap-2">
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
               <span>⚠️</span>
               <span>{error}</span>
             </div>
           )}
 
           {success && (
-            <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/80 text-xs text-emerald-300 flex items-center gap-2">
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
               <span>✓</span>
               <span>Profile updated successfully!</span>
             </div>
@@ -358,7 +358,7 @@ export default function EditProfileModal({
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2.5 rounded-xl text-xs font-medium text-zinc-400 hover:text-white hover:bg-zinc-800 transition"
+              className="px-4 py-2.5 rounded-xl text-xs font-medium text-chirp-muted hover:text-foreground hover:bg-chirp-subtle transition"
             >
               Cancel
             </button>

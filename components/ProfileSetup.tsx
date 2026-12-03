@@ -267,18 +267,18 @@ export default function ProfileSetup({
   // ==========================================
 
   return (
-    <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-zinc-900/90 backdrop-blur-md border border-zinc-800/90 rounded-3xl p-5 sm:p-8 shadow-2xl text-zinc-100 animate-fadeIn">
+    <div className="chirp-card chirp-profile-setup w-full max-w-md p-5 sm:p-8">
       {/* ====================================== */}
       {/* BRAND & HEADER */}
       {/* ====================================== */}
       <div className="text-center">
-        <h1 className="text-2xl font-bold text-white tracking-tight">
-          Chi<span className="text-indigo-400">rp</span>
+        <h1 className="text-2xl font-bold text-foreground tracking-tight">
+          Chi<span className="text-chirp-accent">rp</span>
         </h1>
-        <h2 className="text-base font-semibold text-zinc-200 mt-1">
+        <h2 className="text-2xl font-bold text-foreground tracking-tight mt-3">
           Create Your Profile
         </h2>
-        <p className="text-xs text-zinc-400 mt-1">
+        <p className="text-sm text-chirp-muted mt-2">
           Choose an avatar and handle to start chatting.
         </p>
       </div>
@@ -287,7 +287,7 @@ export default function ProfileSetup({
       {/* AVATAR SELECTOR */}
       {/* ====================================== */}
       <div className="mt-5">
-        <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2.5 text-center">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-chirp-muted mb-2.5 text-center">
           Choose your avatar
         </label>
 
@@ -301,7 +301,7 @@ export default function ProfileSetup({
               className={`w-12 h-12 rounded-2xl text-2xl flex items-center justify-center transition ${
                 avatar === item
                   ? "border-2 border-indigo-500 bg-indigo-600/20 scale-110 shadow-md shadow-indigo-500/30"
-                  : "border border-zinc-800 bg-zinc-950/70 hover:border-zinc-700 opacity-80 hover:opacity-100"
+                  : "border border-chirp-line bg-background hover:border-chirp-line opacity-80 hover:opacity-100"
               } disabled:opacity-50`}
               title={`Choose ${item}`}
             >
@@ -315,7 +315,7 @@ export default function ProfileSetup({
       {/* USERNAME */}
       {/* ====================================== */}
       <div className="mt-5">
-        <label htmlFor="profile-username" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+        <label htmlFor="profile-username" className="block text-xs font-semibold uppercase tracking-wider text-chirp-muted mb-1.5">
           Username
         </label>
         <input
@@ -326,9 +326,9 @@ export default function ProfileSetup({
           placeholder="e.g. Alex_Code"
           maxLength={20}
           disabled={saving}
-          className="w-full rounded-xl bg-zinc-950 border border-zinc-700/80 px-4 py-3 text-sm text-white placeholder-zinc-500 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition disabled:opacity-50"
+          className="w-full rounded-xl bg-background border border-chirp-line px-4 py-3 text-sm text-foreground placeholder-chirp-muted outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition disabled:opacity-50"
         />
-        <p className="text-[11px] text-zinc-500 mt-1">
+        <p className="text-[11px] text-chirp-muted mt-1">
           3–20 characters, letters and numbers
         </p>
       </div>
@@ -338,7 +338,7 @@ export default function ProfileSetup({
       {/* ====================================== */}
       <div className="grid grid-cols-2 gap-3 mt-4">
         <div>
-          <label htmlFor="profile-age" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+          <label htmlFor="profile-age" className="block text-xs font-semibold uppercase tracking-wider text-chirp-muted mb-1.5">
             Age
           </label>
           <input
@@ -350,12 +350,12 @@ export default function ProfileSetup({
             min={13}
             max={100}
             disabled={saving}
-            className="w-full rounded-xl bg-zinc-950 border border-zinc-700/80 px-4 py-3 text-sm text-white placeholder-zinc-500 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition disabled:opacity-50"
+            className="w-full rounded-xl bg-background border border-chirp-line px-4 py-3 text-sm text-foreground placeholder-chirp-muted outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition disabled:opacity-50"
           />
         </div>
 
         <div>
-          <label htmlFor="profile-gender" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+          <label htmlFor="profile-gender" className="block text-xs font-semibold uppercase tracking-wider text-chirp-muted mb-1.5">
             Gender
           </label>
           <select
@@ -364,13 +364,13 @@ export default function ProfileSetup({
             value={gender}
             onChange={(event) => setGender(event.target.value)}
             disabled={saving}
-            className="w-full rounded-xl bg-zinc-950 border border-zinc-700/80 px-3 py-3 text-sm text-white outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition disabled:opacity-50"
+            className="w-full rounded-xl bg-background border border-chirp-line px-3 py-3 text-sm text-foreground outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition disabled:opacity-50"
           >
-            <option value="" className="bg-zinc-900 text-zinc-400">Select...</option>
-            <option value="male" className="bg-zinc-900 text-white">Male</option>
-            <option value="female" className="bg-zinc-900 text-white">Female</option>
-            <option value="non-binary" className="bg-zinc-900 text-white">Non-binary</option>
-            <option value="prefer-not-to-say" className="bg-zinc-900 text-white">Prefer not to say</option>
+            <option value="" className="bg-chirp-panel text-chirp-muted">Select...</option>
+            <option value="male" className="bg-chirp-panel text-foreground">Male</option>
+            <option value="female" className="bg-chirp-panel text-foreground">Female</option>
+            <option value="non-binary" className="bg-chirp-panel text-foreground">Non-binary</option>
+            <option value="prefer-not-to-say" className="bg-chirp-panel text-foreground">Prefer not to say</option>
           </select>
         </div>
       </div>
@@ -382,10 +382,10 @@ export default function ProfileSetup({
         <div
           role="alert"
           aria-live="assertive"
-          className="mt-4 rounded-xl bg-red-950/60 border border-red-800/80 px-4 py-2.5 flex items-center justify-center gap-2"
+          className="mt-4 rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 flex items-center justify-center gap-2"
         >
           <span>⚠️</span>
-          <p className="text-xs text-red-300 font-medium">
+          <p className="text-xs text-rose-700 font-medium">
             {error}
           </p>
         </div>

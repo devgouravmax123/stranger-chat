@@ -124,6 +124,15 @@ B2_BUCKET_NAME="chirp-media-prod"
 5. Check backend logs on startup:
    `B2StorageService initialized with S3-compatible Backblaze B2 client.`
 
+### Troubleshooting downloads
+
+If a photo or voice note sends but the recipient sees a download error, check
+their browser's Network tab. An error on `/media/presigned-download/:mediaId`
+comes from the Chirp API. A browser CORS error on the signed object request
+means the bucket must allow `s3_get` for the exact frontend origin. If B2
+returns HTTP 403, check that the backend's application key can read files in
+the configured bucket and that the file name prefix covers `media/`.
+
 ---
 
 ## 7. Security Best Practices Checklist

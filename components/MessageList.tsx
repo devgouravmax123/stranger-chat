@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageCircle } from "lucide-react";
 import { useState, useRef, useCallback, useEffect } from "react";
 import AudioPlayer from "./AudioPlayer";
 import ImageLightboxModal from "./ImageLightboxModal";
@@ -129,11 +130,11 @@ export default function MessageList({
 
     switch (status) {
       case "sending":
-        return <span className="text-[10px] text-zinc-400">⏳</span>;
+        return <span className="text-[10px] text-chirp-muted">⏳</span>;
       case "sent":
-        return <span className="text-[10px] text-zinc-400 tracking-tight" title="Sent">✓</span>;
+        return <span className="text-[10px] text-chirp-muted tracking-tight" title="Sent">✓</span>;
       case "delivered":
-        return <span className="text-[10px] text-zinc-400 tracking-tight" title="Delivered">✓✓</span>;
+        return <span className="text-[10px] text-chirp-muted tracking-tight" title="Delivered">✓✓</span>;
       case "seen":
         return <span className="text-[10px] text-sky-400 font-bold tracking-tight" title="Seen">✓✓</span>;
       default:
@@ -152,17 +153,15 @@ export default function MessageList({
     <div
       ref={scrollContainerRef}
       onScroll={handleScroll}
-      className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3"
+      className="chirp-message-list flex-1 overflow-y-auto p-4 sm:p-6 space-y-3"
       onClick={() => { setLongPressActionId(null); setActiveActionId(null); }}
     >
       {messages.length === 0 ? (
-        <div className="h-full flex flex-col items-center justify-center text-center p-6 text-zinc-500">
-          <div className="w-12 h-12 rounded-2xl bg-zinc-800/60 border border-zinc-700/40 flex items-center justify-center text-2xl mb-3 shadow-inner">
-            💬
-          </div>
-          <p className="text-sm font-semibold text-zinc-300">No messages yet</p>
-          <p className="text-xs text-zinc-500 mt-1 max-w-xs">
-            Say hello or tap a conversation idea below to break the ice!
+        <div className="h-full flex flex-col items-center justify-center text-center p-6 text-chirp-muted">
+          <span className="chirp-icon-tile mb-4"><MessageCircle size={21} /></span>
+          <p className="text-sm font-semibold text-foreground">No messages yet</p>
+          <p className="text-xs text-chirp-muted mt-1 max-w-xs">
+            Send a message to start the conversation.
           </p>
         </div>
       ) : (
@@ -191,12 +190,12 @@ export default function MessageList({
                 <div
                   className={`rounded-2xl transition-all shadow-sm ${
                     isDeleted
-                      ? "bg-zinc-800/50 text-zinc-400 italic px-4 py-2 text-xs border border-zinc-800"
+                      ? "bg-chirp-subtle text-chirp-muted italic px-4 py-2 text-xs border border-chirp-line"
                       : message.type === "audio"
-                      ? "p-1.5 " + (isMe ? "bg-gradient-to-r from-indigo-600 to-indigo-700 text-white rounded-tr-xs shadow-md shadow-indigo-900/20" : "bg-zinc-800 text-zinc-100 border border-zinc-700/60 rounded-tl-xs")
+                      ? "p-1.5 " + (isMe ? "bg-chirp-tint text-foreground rounded-tr-xs" : "bg-chirp-subtle text-foreground border border-chirp-line rounded-tl-xs")
                       : message.type === "image"
-                      ? "p-2 " + (isMe ? "bg-gradient-to-r from-indigo-600 to-indigo-700 text-white rounded-tr-xs shadow-md shadow-indigo-900/20" : "bg-zinc-800 text-zinc-100 border border-zinc-700/60 rounded-tl-xs")
-                      : "px-4 py-2.5 " + (isMe ? "bg-gradient-to-r from-indigo-600 to-indigo-700 text-white rounded-tr-xs shadow-md shadow-indigo-900/20" : "bg-zinc-800 text-zinc-100 border border-zinc-700/60 rounded-tl-xs")
+                      ? "p-2 " + (isMe ? "bg-chirp-tint text-foreground rounded-tr-xs" : "bg-chirp-subtle text-foreground border border-chirp-line rounded-tl-xs")
+                      : "px-4 py-2.5 " + (isMe ? "bg-chirp-tint text-foreground rounded-tr-xs" : "bg-chirp-subtle text-foreground border border-chirp-line rounded-tl-xs")
                   }`}
                 >
                   {/* REPLIED QUOTE PREVIEW */}
@@ -204,14 +203,14 @@ export default function MessageList({
                     <div
                       className={`mb-2 rounded-xl p-2 text-xs border-l-2 ${
                         isMe
-                          ? "bg-white/10 border-white text-zinc-200"
-                          : "bg-zinc-900/80 border-indigo-500 text-zinc-300"
+                          ? "bg-white/65 border-indigo-400 text-foreground"
+                          : "bg-chirp-panel border-indigo-500 text-foreground"
                       }`}
                     >
-                      <p className="font-semibold text-[10px] text-zinc-300">
+                      <p className="font-semibold text-[10px] text-foreground">
                         ↩ {message.replyTo.sender === "me" ? "You" : "Stranger"}
                       </p>
-                      <p className="truncate font-mono text-[11px] mt-0.5 text-zinc-400">
+                      <p className="truncate font-mono text-[11px] mt-0.5 text-chirp-muted">
                         {formatParentReply(message.replyTo)}
                       </p>
                     </div>
@@ -227,7 +226,7 @@ export default function MessageList({
                     message.audioUrl ? (
                       <AudioPlayer src={message.audioUrl} isMe={isMe} />
                     ) : (
-                      <div className="flex items-center gap-2 rounded-lg bg-black/20 p-2 text-xs text-zinc-300">
+                      <div className="flex items-center gap-2 rounded-lg bg-chirp-subtle p-2 text-xs text-foreground">
                         <span>🎙️</span>
                         <span className="italic">{message.text || "Unable to decrypt this voice message"}</span>
                       </div>
@@ -258,7 +257,7 @@ export default function MessageList({
                         )}
                       </div>
                     ) : (
-                      <div className="flex items-center gap-2 rounded-lg bg-black/20 p-2 text-xs text-zinc-300">
+                      <div className="flex items-center gap-2 rounded-lg bg-chirp-subtle p-2 text-xs text-foreground">
                         <span>📷</span>
                         <span className="italic">{message.text || "Unable to decrypt this photo"}</span>
                       </div>
@@ -274,7 +273,7 @@ export default function MessageList({
                   <div
                     className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
                       message.type === "image" ? "px-1" : ""
-                    } ${isMe ? "text-indigo-200/80" : "text-zinc-400"}`}
+                    } ${isMe ? "text-chirp-muted" : "text-chirp-muted"}`}
                   >
                     <span>
                       {new Date(message.timestamp).toLocaleTimeString([], {
@@ -288,13 +287,13 @@ export default function MessageList({
 
                 {/* ACTION TRIGGER BUTTONS ON HOVER / LONG-PRESS */}
                 {!isDeleted && (
-                  <div className={`transition flex items-center gap-1 ${longPressActionId === msgKey ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
+                  <div className={`transition flex items-center gap-1 ${longPressActionId === msgKey ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`}>
                     {onReplyMessage && (
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); onReplyMessage(message); setLongPressActionId(null); }}
                         aria-label="Reply to this message"
-                        className="h-7 w-7 rounded-full bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center justify-center text-xs shadow-sm transition border border-zinc-700/60"
+                        className="h-7 w-7 rounded-full bg-chirp-subtle hover:bg-chirp-subtle text-foreground hover:text-foreground flex items-center justify-center text-xs shadow-sm transition border border-chirp-line"
                         title="Reply"
                       >
                         ↩
@@ -311,7 +310,7 @@ export default function MessageList({
                           );
                         }}
                         aria-label="React to this message"
-                        className="h-7 w-7 rounded-full bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center justify-center text-xs shadow-sm transition border border-zinc-700/60"
+                        className="h-7 w-7 rounded-full bg-chirp-subtle hover:bg-chirp-subtle text-foreground hover:text-foreground flex items-center justify-center text-xs shadow-sm transition border border-chirp-line"
                         title="React"
                       >
                         😊
@@ -323,7 +322,7 @@ export default function MessageList({
                         type="button"
                         onClick={(e) => { e.stopPropagation(); onDeleteMessage(message.id!); setLongPressActionId(null); }}
                         aria-label="Delete this message"
-                        className="h-7 w-7 rounded-full bg-red-950/60 hover:bg-red-900/80 text-red-400 hover:text-red-300 flex items-center justify-center text-xs shadow-sm transition border border-red-800/50"
+                        className="h-7 w-7 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-700 flex items-center justify-center text-xs shadow-sm transition border border-rose-200"
                         title="Delete"
                       >
                         🗑
@@ -336,7 +335,7 @@ export default function MessageList({
               {/* EMOJI REACTION POPUP BAR */}
               {activeActionId === message.id && onToggleReaction && message.id && (
                 <div
-                  className={`mt-1 flex items-center gap-1 rounded-full bg-zinc-900 p-1.5 shadow-2xl border border-zinc-700/80 z-20 animate-fadeIn ${
+                  className={`mt-1 flex items-center gap-1 rounded-full bg-chirp-panel p-1.5 shadow-2xl border border-chirp-line z-20 animate-fadeIn ${
                     isMe ? "mr-2" : "ml-2"
                   }`}
                 >
@@ -348,7 +347,7 @@ export default function MessageList({
                         onToggleReaction(message.id!, emoji);
                         setActiveActionId(null);
                       }}
-                      className="h-7 w-7 rounded-full text-base transition transform hover:scale-125 hover:bg-zinc-800 flex items-center justify-center"
+                      className="h-7 w-7 rounded-full text-base transition transform hover:scale-125 hover:bg-chirp-subtle flex items-center justify-center"
                     >
                       {emoji}
                     </button>

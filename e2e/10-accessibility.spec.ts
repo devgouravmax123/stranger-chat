@@ -183,8 +183,8 @@ test.describe('Phase 10: Exhaustive Accessibility Suite (axe-core, keyboard, dia
     await expect(sidebar.getByRole('button', { name: /discover/i })).toBeVisible();
 
     // Close sidebar
-    await hamburger.click();
-    await page.waitForTimeout(300);
+    await sidebar.getByRole('button', { name: 'Close sidebar' }).click();
+    await expect(sidebar).toBeHidden();
 
     // Verify Find a Stranger button on mobile is accessible and not clipped
     const findBtn = page.getByRole('button', { name: 'Find a Stranger' });

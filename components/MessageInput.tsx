@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ImagePlus, Mic, Smile } from "lucide-react";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import VoiceRecorder, { VoiceRecorderHandle } from "./VoiceRecorder";
 import { MAX_E2EE_IMAGE_BYTES } from "@/lib/crypto";
@@ -219,18 +220,18 @@ export default function MessageInput({
   };
 
   return (
-    <div className="border-t border-zinc-800/90 bg-zinc-900/95 p-2 sm:p-3 safe-bottom shrink-0">
+    <div className="border-t border-chirp-line bg-chirp-panel p-2 sm:p-3 safe-bottom shrink-0">
       {/* ====================================== */}
       {/* REPLY PREVIEW BAR */}
       {/* ====================================== */}
 
       {replyingTo && (
-        <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl bg-zinc-950 px-3 py-2 border-l-4 border-indigo-500 border border-zinc-800 animate-fadeIn text-zinc-200">
+        <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl bg-background px-3 py-2 border-l-4 border-indigo-500 border border-chirp-line animate-fadeIn text-foreground">
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold text-indigo-400">
+            <p className="text-[11px] font-bold text-chirp-accent">
               ↩ Replying to {replyingTo.sender === "me" ? "yourself" : "Stranger"}
             </p>
-            <p className="text-xs text-zinc-400 truncate font-mono mt-0.5">
+            <p className="text-xs text-chirp-muted truncate font-mono mt-0.5">
               {renderReplyText(replyingTo)}
             </p>
           </div>
@@ -238,7 +239,7 @@ export default function MessageInput({
             <button
               type="button"
               onClick={onCancelReply}
-              className="rounded-lg p-1 text-zinc-400 hover:text-white hover:bg-zinc-800 transition"
+              className="rounded-lg p-1 text-chirp-muted hover:text-foreground hover:bg-chirp-subtle transition"
               title="Cancel reply"
             >
               ✕
@@ -252,7 +253,7 @@ export default function MessageInput({
       {/* ====================================== */}
 
       {showEmojiPicker && (
-        <div className="mb-3 rounded-2xl overflow-hidden border border-zinc-800 shadow-2xl">
+        <div className="mb-3 rounded-2xl overflow-hidden border border-chirp-line shadow-2xl">
           <EmojiPicker
             onEmojiClick={handleEmojiClick}
             width="100%"
@@ -272,12 +273,12 @@ export default function MessageInput({
       {/* ====================================== */}
 
       {imageError && (
-        <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-red-950/80 p-2.5 border border-red-800/80 text-red-200 text-xs animate-fadeIn">
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-rose-50 p-2.5 border border-rose-200 text-red-200 text-xs animate-fadeIn">
           <span>⚠️ {imageError}</span>
           <button
             type="button"
             onClick={() => setImageError(null)}
-            className="p-1 text-red-400 hover:text-white"
+            className="p-1 text-rose-700 hover:text-foreground"
           >
             ✕
           </button>
@@ -289,8 +290,8 @@ export default function MessageInput({
       {/* ====================================== */}
 
       {attachedPreviewUrl && (
-        <div className="mb-3 flex items-center gap-3 rounded-xl bg-zinc-950 p-2.5 border border-zinc-800 animate-fadeIn">
-          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-zinc-700 shadow-sm">
+        <div className="mb-3 flex items-center gap-3 rounded-xl bg-background p-2.5 border border-chirp-line animate-fadeIn">
+          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-chirp-line shadow-sm">
             <img
               src={attachedPreviewUrl}
               alt="Attached preview"
@@ -299,10 +300,10 @@ export default function MessageInput({
           </div>
 
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-zinc-200 truncate">
+            <p className="text-xs font-semibold text-foreground truncate">
               {attachedFile?.name || "Photo Attached"}
             </p>
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[11px] text-chirp-muted">
               {attachedFile ? `${(attachedFile.size / 1024).toFixed(0)} KB • Encrypted before sending` : "Ready to send"}
             </p>
           </div>
@@ -312,7 +313,7 @@ export default function MessageInput({
             onClick={clearAttachedImage}
             title="Remove attachment"
             aria-label="Remove attachment"
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white font-bold transition"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-chirp-subtle hover:bg-chirp-subtle text-foreground hover:text-foreground font-bold transition"
           >
             ✕
           </button>
@@ -364,10 +365,10 @@ export default function MessageInput({
                 type="button"
                 onClick={() => setShowEmojiPicker((previous) => !previous)}
                 disabled={disabled}
-                className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-700/60 text-lg sm:text-xl transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 items-center justify-center text-zinc-200"
+                className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl bg-chirp-panel hover:bg-chirp-tint border border-chirp-line text-lg sm:text-xl transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 items-center justify-center text-foreground"
                 aria-label="Emoji"
               >
-                😊
+                <Smile size={19} />
               </button>
 
               {!attachedFile && onImageSelected && (
@@ -375,11 +376,11 @@ export default function MessageInput({
                   type="button"
                   onClick={handlePhotoClick}
                   disabled={disabled}
-                  className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-700/60 text-lg sm:text-xl transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 items-center justify-center text-zinc-200"
+                  className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl bg-chirp-panel hover:bg-chirp-tint border border-chirp-line text-lg sm:text-xl transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 items-center justify-center text-foreground"
                   title="Send photo"
                   aria-label="Attach media"
                 >
-                  📷
+                  <ImagePlus size={19} />
                 </button>
               )}
 
@@ -405,7 +406,7 @@ export default function MessageInput({
                   onChange={handleInputChange}
                   onKeyDown={handleKeyDown}
                   disabled={disabled}
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-700/80 px-3 sm:px-4 py-2.5 sm:py-3 text-sm text-white placeholder-zinc-500 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:bg-zinc-900 transition pr-11 sm:pr-12"
+                  className="w-full rounded-xl bg-background border border-chirp-line px-3 sm:px-4 py-2.5 sm:py-3 text-sm text-foreground placeholder-chirp-muted outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:bg-chirp-panel transition pr-11 sm:pr-12"
                 />
 
                 {/* EMBEDDED IDLE MIC TRIGGER (Inside composer right side when input is empty and voice is idle) */}
@@ -425,9 +426,9 @@ export default function MessageInput({
                           : "Record voice message"
                       }
                       aria-label="Record voice message"
-                      className="flex h-8 w-8 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white text-base sm:text-lg transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                      className="flex h-8 w-8 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-chirp-subtle hover:bg-chirp-subtle text-foreground hover:text-foreground text-base sm:text-lg transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                     >
-                      🎙️
+                      <Mic size={19} />
                     </button>
                   </div>
                 )}
@@ -438,7 +439,7 @@ export default function MessageInput({
                     type="button"
                     onClick={handleSend}
                     disabled={disabled || sendingImage}
-                    className="absolute right-1 sm:right-1.5 flex h-8 w-8 sm:h-8 sm:w-8 items-center justify-center rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-md active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    className="absolute right-1 sm:right-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-chirp-accent hover:bg-indigo-700 text-white active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                     title="Send message"
                     aria-label="Send message"
                   >

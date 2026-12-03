@@ -471,14 +471,14 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
 
       {/* STATE 2: ACTIVE RECORDING INLINE INSIDE COMPOSER */}
       {recording && (
-        <div className="w-full flex items-center justify-between gap-2 sm:gap-3 rounded-xl bg-zinc-950 border border-red-500/50 px-3 sm:px-4 py-2 sm:py-2.5 shadow-inner animate-fadeIn">
+        <div className="w-full flex items-center justify-between gap-2 sm:gap-3 rounded-xl bg-background border border-red-500/50 px-3 sm:px-4 py-2 sm:py-2.5 shadow-inner animate-fadeIn">
           {/* Left: Pulsing Red Indicator & Elapsed Timer */}
           <div className="flex items-center gap-2 shrink-0">
             <span className="relative flex h-3 w-3">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500" />
             </span>
-            <span className="font-mono font-bold text-xs sm:text-sm text-red-400">
+            <span className="font-mono font-bold text-xs sm:text-sm text-rose-700">
               {formatDuration(duration)}
             </span>
           </div>
@@ -507,7 +507,7 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
               onClick={cancelRecording}
               title="Cancel recording"
               aria-label="Cancel recording"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-red-400 text-sm transition active:scale-95 cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-chirp-subtle hover:bg-chirp-subtle text-chirp-muted hover:text-rose-700 text-sm transition active:scale-95 cursor-pointer"
             >
               🗑️
             </button>
@@ -526,7 +526,7 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
 
       {/* STATE 3: RECORDED AUDIO PREVIEW INLINE INSIDE COMPOSER */}
       {previewUrl && !recording && (
-        <div className="w-full flex items-center justify-between gap-2 sm:gap-3 rounded-xl bg-zinc-950 border border-zinc-700/80 px-2.5 sm:px-3 py-1.5 sm:py-2 shadow-inner animate-fadeIn">
+        <div className="w-full flex items-center justify-between gap-2 sm:gap-3 rounded-xl bg-background border border-chirp-line px-2.5 sm:px-3 py-1.5 sm:py-2 shadow-inner animate-fadeIn">
           {/* Play/Pause Button */}
           <button
             type="button"
@@ -555,7 +555,7 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
                 aria-label="Seek voice message preview"
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
               />
-              <div className="h-1.5 sm:h-2 w-full rounded-full bg-zinc-800 overflow-hidden border border-zinc-700/50">
+              <div className="h-1.5 sm:h-2 w-full rounded-full bg-chirp-subtle overflow-hidden border border-chirp-line">
                 <div
                   className="h-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-75"
                   style={{ width: `${progressPercent}%` }}
@@ -563,7 +563,7 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-mono text-zinc-400 px-0.5">
+            <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-mono text-chirp-muted px-0.5">
               <span>{formatDuration(currentTime)}</span>
               <span>{formatDuration(totalPreviewDuration)}</span>
             </div>
@@ -573,7 +573,7 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
           <button
             type="button"
             onClick={cancelRecording}
-            className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-800/80 hover:bg-zinc-700 hover:text-red-400 text-zinc-400 transition active:scale-95 cursor-pointer"
+            className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg bg-chirp-subtle hover:bg-chirp-subtle hover:text-rose-700 text-chirp-muted transition active:scale-95 cursor-pointer"
             title="Discard voice message"
             aria-label="Cancel recording"
           >
@@ -616,7 +616,7 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
           className={
             buttonClassName
               ? buttonClassName
-              : "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white text-base transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              : "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-chirp-subtle hover:bg-chirp-subtle text-foreground hover:text-foreground text-base transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           }
         >
           🎙️

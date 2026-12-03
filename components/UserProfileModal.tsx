@@ -57,19 +57,19 @@ export default function UserProfileModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl text-zinc-100"
+        className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl bg-chirp-panel border border-chirp-line shadow-2xl text-foreground"
         onClick={(event) => event.stopPropagation()}
       >
         {/* HEADER */}
-        <div className="flex items-center justify-between border-b border-zinc-800 px-5 sm:px-6 py-4 shrink-0">
-          <h2 id="user-profile-modal-title" className="text-lg font-semibold text-white">
+        <div className="flex items-center justify-between border-b border-chirp-line px-5 sm:px-6 py-4 shrink-0">
+          <h2 id="user-profile-modal-title" className="text-lg font-semibold text-foreground">
             Profile
           </h2>
 
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-800 text-base text-zinc-400 hover:bg-zinc-700 hover:text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-chirp-subtle text-base text-chirp-muted hover:bg-chirp-subtle hover:text-foreground"
             aria-label="Close profile"
           >
             ✕
@@ -80,25 +80,25 @@ export default function UserProfileModal({
         <div className="px-5 sm:px-6 py-5 overflow-y-auto flex-1">
           {/* AVATAR */}
           <div className="flex justify-center">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-zinc-800 bg-zinc-800/60 text-5xl shadow-inner">
+            <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-chirp-line bg-chirp-subtle text-5xl shadow-inner">
               {user.avatar || "👤"}
             </div>
           </div>
 
           {/* USERNAME */}
           <div className="mt-4 text-center">
-            <h3 className="text-xl font-bold text-white">
+            <h3 className="text-xl font-bold text-foreground">
               {user.username || "Anonymous"}
             </h3>
           </div>
 
           {/* MATCH COMPATIBILITY (IF AVAILABLE) */}
           {matchScore !== null && matchScore !== undefined && (
-            <div className="mt-4 flex items-center justify-between rounded-xl bg-indigo-950/40 border border-indigo-800/60 px-4 py-2.5">
-              <span className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
+            <div className="mt-4 flex items-center justify-between rounded-xl bg-chirp-tint border border-chirp-line px-4 py-2.5">
+              <span className="text-xs font-semibold text-chirp-accent flex items-center gap-1.5">
                 <span>✨</span> Match Compatibility
               </span>
-              <span className="text-sm font-bold text-indigo-400">
+              <span className="text-sm font-bold text-chirp-accent">
                 {Math.round(matchScore)}%
               </span>
             </div>
@@ -108,12 +108,12 @@ export default function UserProfileModal({
           {onAddFriend && (
             <div className="mt-3">
               {isAlreadyFriend ? (
-                <div className="w-full text-center bg-indigo-950/40 border border-indigo-800/50 text-indigo-300 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
+                <div className="w-full text-center bg-chirp-tint border border-chirp-line text-chirp-accent py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
                   <span>✓</span>
                   <span>Already Friends</span>
                 </div>
               ) : friendRequestSent ? (
-                <div className="w-full text-center bg-emerald-950/50 border border-emerald-800/60 text-emerald-300 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
+                <div className="w-full text-center bg-emerald-50 border border-emerald-200 text-emerald-800 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
                   <span>✓</span>
                   <span>Friend request sent</span>
                 </div>
@@ -122,7 +122,7 @@ export default function UserProfileModal({
                   type="button"
                   onClick={onAddFriend}
                   disabled={isSendingFriendRequest}
-                  className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-xl text-xs font-semibold transition disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed shadow-xs flex items-center justify-center gap-1.5 active:scale-98"
+                  className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-xl text-xs font-semibold transition disabled:bg-chirp-subtle disabled:text-chirp-muted disabled:cursor-not-allowed shadow-xs flex items-center justify-center gap-1.5 active:scale-98"
                 >
                   <span>👥</span>
                   <span>{isSendingFriendRequest ? "Sending request..." : "Add Friend"}</span>
@@ -134,41 +134,41 @@ export default function UserProfileModal({
           {/* DETAILS */}
           <div className="mt-6 space-y-2.5">
             {/* AGE */}
-            <div className="flex items-center justify-between rounded-xl bg-zinc-950/70 border border-zinc-800/80 px-4 py-2.5">
-              <span className="text-xs font-medium text-zinc-400">
+            <div className="flex items-center justify-between rounded-xl bg-background border border-chirp-line px-4 py-2.5">
+              <span className="text-xs font-medium text-chirp-muted">
                 Age
               </span>
-              <span className="text-sm font-semibold text-zinc-200">
+              <span className="text-sm font-semibold text-foreground">
                 {user.age ?? "Not specified"}
               </span>
             </div>
 
             {/* GENDER */}
-            <div className="flex items-center justify-between rounded-xl bg-zinc-950/70 border border-zinc-800/80 px-4 py-2.5">
-              <span className="text-xs font-medium text-zinc-400">
+            <div className="flex items-center justify-between rounded-xl bg-background border border-chirp-line px-4 py-2.5">
+              <span className="text-xs font-medium text-chirp-muted">
                 Gender
               </span>
-              <span className="text-sm font-semibold text-zinc-200">
+              <span className="text-sm font-semibold text-foreground">
                 {displayGender}
               </span>
             </div>
 
             {/* LANGUAGE */}
-            <div className="flex items-center justify-between rounded-xl bg-zinc-950/70 border border-zinc-800/80 px-4 py-2.5">
-              <span className="text-xs font-medium text-zinc-400">
+            <div className="flex items-center justify-between rounded-xl bg-background border border-chirp-line px-4 py-2.5">
+              <span className="text-xs font-medium text-chirp-muted">
                 Language
               </span>
-              <span className="text-sm font-semibold text-zinc-200">
+              <span className="text-sm font-semibold text-foreground">
                 {user.language || "Not specified"}
               </span>
             </div>
 
             {/* LOOKING FOR */}
-            <div className="flex items-center justify-between rounded-xl bg-zinc-950/70 border border-zinc-800/80 px-4 py-2.5">
-              <span className="text-xs font-medium text-zinc-400">
+            <div className="flex items-center justify-between rounded-xl bg-background border border-chirp-line px-4 py-2.5">
+              <span className="text-xs font-medium text-chirp-muted">
                 Looking for
               </span>
-              <span className="text-sm font-semibold text-indigo-400">
+              <span className="text-sm font-semibold text-chirp-accent">
                 {displayGoal}
               </span>
             </div>
@@ -176,7 +176,7 @@ export default function UserProfileModal({
 
           {/* INTERESTS */}
           <div className="mt-5">
-            <p className="mb-2 text-xs font-medium text-zinc-400 uppercase tracking-wider">
+            <p className="mb-2 text-xs font-medium text-chirp-muted uppercase tracking-wider">
               Interests
             </p>
 
@@ -185,14 +185,14 @@ export default function UserProfileModal({
                 {user.interests.map((interest) => (
                   <span
                     key={interest}
-                    className="rounded-full bg-zinc-800 border border-zinc-700/60 px-3 py-1 text-xs font-medium text-zinc-200"
+                    className="rounded-full bg-chirp-subtle border border-chirp-line px-3 py-1 text-xs font-medium text-foreground"
                   >
                     {interest}
                   </span>
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-chirp-muted">
                 No interests added
               </p>
             )}
@@ -200,11 +200,11 @@ export default function UserProfileModal({
         </div>
 
         {/* FOOTER */}
-        <div className="border-t border-zinc-800 px-6 py-4">
+        <div className="border-t border-chirp-line px-6 py-4">
           <button
             type="button"
             onClick={onClose}
-            className="w-full rounded-xl bg-zinc-800 border border-zinc-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-700 transition"
+            className="w-full rounded-xl bg-chirp-subtle border border-chirp-line px-4 py-2.5 text-sm font-medium text-foreground hover:bg-chirp-subtle transition"
           >
             Close
           </button>

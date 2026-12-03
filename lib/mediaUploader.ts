@@ -23,6 +23,15 @@ export interface PresignedDownloadResponse {
   expiresIn: number;
 }
 
+class MediaDownloadError extends Error {}
+
+export function mediaFailureText(type: E2EEMediaType, error?: unknown): string {
+  const attachment = type === "image" ? "photo" : "voice message";
+  return error instanceof MediaDownloadError
+    ? `Unable to download this ${attachment}. Reload the page to retry.`
+    : `Unable to decrypt this ${attachment}`;
+}
+
 /**
  * Reads the current session token and userId from browser storage.
  */
@@ -161,48 +170,8 @@ export async function downloadAndDecryptMediaFromB2(
   peerPublicKey: string,
   authToken?: string
 ): Promise<Blob> {
-  // 1. Resolve session token
-  const auth = getActiveAuth(authToken);
-  if (!auth.token) {
-    throw new Error("[MediaUploader] Missing authentication session token.");
-  }
-
-  // 2. Request presigned download URL
-  const presignRes = await fetch(
-    `${BACKEND_URL}/media/presigned-download/${encodeURIComponent(envelope.mediaId)}`,
-    {
-      method: "GET",
-      signal: AbortSignal.timeout(15000),
-      headers: {
-        Authorization: `Bearer ${auth.token}`,
-      },
-    }
-  );
-
-  if (!presignRes.ok) {
-    const errorBody = await presignRes.text().catch(() => "");
-    throw new Error(
-      `[MediaUploader] Presigned download request failed (${presignRes.status}): ${errorBody}`
-    );
-  }
-
-  const presignData: PresignedDownloadResponse = await presignRes.json();
-  if (!presignData?.downloadUrl) {
-    throw new Error("[MediaUploader] Invalid presigned download response from server.");
-  }
-
-  // 3. Download encrypted binary from B2
-  const getRes = await fetch(presignData.downloadUrl, { signal: AbortSignal.timeout(30000) });
-  if (!getRes.ok) {
-    throw new Error(
-      `[MediaUploader] Direct B2 download failed with HTTP status ${getRes.status}.`
-    );
-  }
-
-  const rawEncryptedBytes = await getRes.arrayBuffer();
-
-  // 4. Decrypt raw bytes locally
-  const decryptedBlob = await decryptMediaRawBytes(
+  const rawEncryptedBytes = await downloadEncryptedMediaFromB2(envelope.mediaId, authToken);
+  return decryptMediaRawBytes(
     rawEncryptedBytes,
     envelope.iv,
     envelope.mime,
@@ -211,6 +180,51 @@ export async function downloadAndDecryptMediaFromB2(
     senderId,
     peerPublicKey
   );
+}
 
-  return decryptedBlob;
+async function downloadEncryptedMediaFromB2(mediaId: string, authToken?: string): Promise<ArrayBuffer> {
+  // 1. Resolve session token
+  const auth = getActiveAuth(authToken);
+  if (!auth.token) {
+    throw new MediaDownloadError("[MediaUploader] Missing authentication session token.");
+  }
+
+  // 2. Request presigned download URL
+  const presignRes = await fetch(
+    `${BACKEND_URL}/media/presigned-download/${encodeURIComponent(mediaId)}`,
+    {
+      method: "GET",
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        Authorization: `Bearer ${auth.token}`,
+      },
+    }
+  ).catch((cause) => {
+    throw new MediaDownloadError("[MediaUploader] Could not contact the media API.", { cause });
+  });
+
+  if (!presignRes.ok) {
+    throw new MediaDownloadError(
+      `[MediaUploader] Presigned download request failed (HTTP ${presignRes.status}).`
+    );
+  }
+
+  const presignData: PresignedDownloadResponse | null = await presignRes.json().catch(() => null);
+  if (!presignData?.downloadUrl) {
+    throw new MediaDownloadError("[MediaUploader] Invalid presigned download response from server.");
+  }
+
+  // 3. Download encrypted binary from B2
+  const getRes = await fetch(presignData.downloadUrl, { signal: AbortSignal.timeout(30000) }).catch((cause) => {
+    throw new MediaDownloadError("[MediaUploader] Browser could not reach Backblaze B2. Check connectivity and bucket CORS.", { cause });
+  });
+  if (!getRes.ok) {
+    throw new MediaDownloadError(
+      `[MediaUploader] Direct B2 download failed with HTTP status ${getRes.status}.`
+    );
+  }
+
+  return getRes.arrayBuffer().catch((cause) => {
+    throw new MediaDownloadError("[MediaUploader] Could not read the encrypted attachment.", { cause });
+  });
 }

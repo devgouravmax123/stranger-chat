@@ -1,5 +1,6 @@
 "use client";
 
+import { Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BACKEND_URL } from "@/lib/api-config";
 
@@ -221,23 +222,17 @@ export default function AiSuggestions({
   };
 
   return (
-    <div className="border-t border-zinc-800/80 bg-zinc-900/95 px-3 py-2 text-xs backdrop-blur-md transition-all duration-200">
+    <div className="border-t border-chirp-line bg-chirp-panel px-3 py-2 text-xs backdrop-blur-md transition-all duration-200">
       {/* Top action bar */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 text-[10px] text-white shadow-xs">
-            ✨
-          </span>
-          <span className="font-medium text-zinc-300 truncate">
-            {suggestions.length > 0
-              ? "Conversation ideas"
-              : "Need something to talk about?"}
-          </span>
+          <Sparkles size={15} className="text-chirp-accent" aria-hidden="true" />
+          <span className="font-medium text-chirp-muted truncate">Conversation ideas</span>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           {cooldownSeconds > 0 && (
-            <span className="text-[11px] font-mono font-medium text-amber-400 bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-800/50">
+            <span className="text-[11px] font-mono font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-800/50">
               ⏳ {cooldownSeconds}s
             </span>
           )}
@@ -246,7 +241,7 @@ export default function AiSuggestions({
             type="button"
             onClick={handleFetchSuggestions}
             disabled={isLoading || cooldownSeconds > 0 || disabled}
-            className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 px-2.5 sm:px-3 py-1 font-medium text-white shadow-sm transition hover:from-indigo-500 hover:to-purple-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 shrink-0"
+            className="flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1 font-semibold text-chirp-accent transition hover:bg-chirp-tint active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 shrink-0"
             title={
               cooldownSeconds > 0
                 ? `Wait ${cooldownSeconds}s`
@@ -255,14 +250,13 @@ export default function AiSuggestions({
           >
             {isLoading ? (
               <>
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
                 <span className="hidden xs:inline">Generating...</span>
               </>
             ) : cooldownSeconds > 0 ? (
               <span>Wait {cooldownSeconds}s</span>
             ) : (
               <>
-                <span>✨</span>
                 <span className="hidden xs:inline">Refresh ideas</span>
                 <span className="xs:hidden">Ideas</span>
               </>
@@ -273,7 +267,7 @@ export default function AiSuggestions({
             <button
               type="button"
               onClick={() => setIsExpanded(!isExpanded)}
-              className="rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+              className="rounded-md p-1 text-chirp-muted hover:bg-chirp-subtle hover:text-foreground"
               title={isExpanded ? "Collapse suggestions" : "Expand suggestions"}
               aria-label="Toggle suggestions"
             >
@@ -285,12 +279,12 @@ export default function AiSuggestions({
 
       {/* Info message: e.g. "Start chatting first..." or "Chat a little more..." */}
       {infoMessage && (
-        <div className="mt-2 flex items-center justify-between rounded-lg bg-indigo-950/40 border border-indigo-800/60 px-2.5 py-1.5 text-[11px] text-indigo-300 animate-fadeIn">
+        <div className="mt-2 flex items-center justify-between rounded-lg bg-chirp-tint border border-chirp-line px-2.5 py-1.5 text-[11px] text-chirp-accent animate-fadeIn">
           <span>💬 {infoMessage}</span>
           <button
             type="button"
             onClick={() => setInfoMessage(null)}
-            className="ml-2 font-bold text-indigo-400 hover:text-indigo-200"
+            className="ml-2 font-bold text-chirp-accent hover:text-indigo-200"
           >
             ✕
           </button>
@@ -299,12 +293,12 @@ export default function AiSuggestions({
 
       {/* Error message: e.g. "Couldn't generate suggestions right now. Please try again." */}
       {errorMessage && (
-        <div className="mt-2 flex items-center justify-between rounded-lg bg-red-950/40 border border-red-800/60 px-2.5 py-1.5 text-[11px] text-red-300 animate-fadeIn">
+        <div className="mt-2 flex items-center justify-between rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1.5 text-[11px] text-rose-700 animate-fadeIn">
           <span>⚠️ {errorMessage}</span>
           <button
             type="button"
             onClick={() => setErrorMessage(null)}
-            className="ml-2 font-bold text-red-400 hover:text-red-200"
+            className="ml-2 font-bold text-rose-700 hover:text-red-200"
           >
             ✕
           </button>
@@ -314,7 +308,7 @@ export default function AiSuggestions({
       {/* Suggestions List */}
       {isExpanded && suggestions.length > 0 && (
         <div className="mt-2 space-y-1.5 animate-fadeIn">
-          <p className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold px-0.5">
+          <p className="text-[10px] uppercase tracking-wider text-chirp-muted font-semibold px-0.5">
             Conversation ideas (click to use):
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -324,10 +318,10 @@ export default function AiSuggestions({
                 type="button"
                 onClick={() => handleSuggestionClick(item)}
                 disabled={disabled}
-                className="group relative flex items-start gap-1.5 rounded-xl border border-zinc-700/70 bg-zinc-800/80 p-2.5 text-left text-xs text-zinc-200 shadow-sm transition hover:border-indigo-500/70 hover:bg-zinc-800 hover:text-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                className="group relative flex items-start gap-1.5 rounded-xl border border-chirp-line bg-chirp-subtle p-2.5 text-left text-xs text-foreground shadow-sm transition hover:border-indigo-500/70 hover:bg-chirp-subtle hover:text-foreground active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                 title="Click to insert into message input"
               >
-                <span className="mt-0.5 text-indigo-400 group-hover:scale-110 transition-transform">
+                <span className="mt-0.5 text-chirp-accent group-hover:scale-110 transition-transform">
                   💡
                 </span>
                 <span className="flex-1 line-clamp-3 leading-snug font-normal">

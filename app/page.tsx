@@ -10,11 +10,14 @@ import ProfileSetup from "@/components/ProfileSetup";
 import UserProfileModal from "@/components/UserProfileModal";
 import ReportModal from "@/components/ReportModal";
 import AppHeader from "@/components/AppHeader";
-import AppSidebar, { SidebarTab } from "@/components/AppSidebar";
+import AppSidebar from "@/components/AppSidebar";
 import EditProfileModal, { UserProfile } from "@/components/EditProfileModal";
 import { AppNotification } from "@/components/NotificationDropdown";
 import AiSuggestions from "@/components/AiSuggestions";
-import GalaxyBackground from "@/components/GalaxyBackground";
+import MatchWorkspace from "@/components/MatchWorkspace";
+import Image from "next/image";
+import { ArrowLeft, Inbox, MessageCircle, Search, UserRound, UserRoundMinus, UsersRound, Video } from "lucide-react";
+import type { SidebarTab } from "@/components/AppNav";
 import SearchFriendsView from "@/components/SearchFriendsView";
 import DiscoverPeopleView from "@/components/DiscoverPeopleView";
 import IncomingCallModal from "@/components/IncomingCallModal";
@@ -22,7 +25,7 @@ import CallingModal from "@/components/CallingModal";
 import VideoCallOverlay from "@/components/VideoCallOverlay";
 import { useVideoCall } from "@/hooks/useVideoCall";
 import { blobToDataUrl } from "@/lib/audioConverter";
-import { CANONICAL_INTERESTS, CANONICAL_GOALS } from "@/lib/interests";
+import { CANONICAL_INTERESTS } from "@/lib/interests";
 import { BACKEND_URL } from "@/lib/api-config";
 import {
   clearIdentityKeys,
@@ -52,6 +55,7 @@ import {
 import {
   prepareEncryptedMedia,
   downloadAndDecryptMediaFromB2,
+  mediaFailureText,
 } from "@/lib/mediaUploader";
 
 
@@ -905,16 +909,12 @@ export default function Home() {
                 } catch (decErr) {
                   console.warn("[E2EE] Failed to decrypt stranger history message:", decErr);
                   textContent = isE2EEAnyMediaEnvelope(item.envelope)
-                    ? item.envelope.type === "image"
-                      ? "Unable to decrypt this photo"
-                      : "Unable to decrypt this voice message"
+                    ? mediaFailureText(item.envelope.type, decErr)
                     : "Unable to decrypt this message";
                 }
               } else {
                 textContent = isE2EEAnyMediaEnvelope(item.envelope)
-                  ? item.envelope.type === "image"
-                    ? "Unable to decrypt this photo"
-                    : "Unable to decrypt this voice message"
+                  ? mediaFailureText(item.envelope.type)
                   : "Unable to decrypt this message";
               }
             } else if (typeof item.content === "string") {
@@ -957,7 +957,10 @@ export default function Home() {
                   }
                 } catch (decErr) {
                   console.warn("[E2EE] Failed to decrypt stranger history content:", decErr);
-                  textContent = "Unable to decrypt this message";
+                  if (unpackedMedia) itemType = unpackedMedia.type;
+                  textContent = unpackedMedia
+                    ? mediaFailureText(unpackedMedia.type, decErr)
+                    : "Unable to decrypt this message";
                 }
               } else if (unpackedMedia || unpackedText) {
                 textContent = "Unable to decrypt this message";
@@ -1302,17 +1305,13 @@ export default function Home() {
               console.warn("[E2EE] Failed to decrypt stranger message:", decErr);
               msgType = isE2EEAnyMediaEnvelope(data.envelope) ? data.envelope.type : "text";
               displayText = isE2EEAnyMediaEnvelope(data.envelope)
-                ? data.envelope.type === "image"
-                  ? "Unable to decrypt this photo"
-                  : "Unable to decrypt this voice message"
+                ? mediaFailureText(data.envelope.type, decErr)
                 : "Unable to decrypt this message";
             }
           } else {
             msgType = isE2EEAnyMediaEnvelope(data.envelope) ? data.envelope.type : "text";
             displayText = isE2EEAnyMediaEnvelope(data.envelope)
-              ? data.envelope.type === "image"
-                ? "Unable to decrypt this photo"
-                : "Unable to decrypt this voice message"
+              ? mediaFailureText(data.envelope.type)
               : "Unable to decrypt this message";
           }
         }
@@ -1728,16 +1727,12 @@ export default function Home() {
                 } catch (decErr) {
                   console.warn("[E2EE] Failed to decrypt friend room history message:", decErr);
                   textContent = isE2EEAnyMediaEnvelope(item.envelope)
-                    ? item.envelope.type === "image"
-                      ? "Unable to decrypt this photo"
-                      : "Unable to decrypt this voice message"
+                    ? mediaFailureText(item.envelope.type, decErr)
                     : "Unable to decrypt this message";
                 }
               } else {
                 textContent = isE2EEAnyMediaEnvelope(item.envelope)
-                  ? item.envelope.type === "image"
-                    ? "Unable to decrypt this photo"
-                    : "Unable to decrypt this voice message"
+                  ? mediaFailureText(item.envelope.type)
                   : "Unable to decrypt this message";
               }
             } else if (typeof item.content === "string") {
@@ -1874,9 +1869,7 @@ export default function Home() {
               }
             } catch (decErr) {
               console.warn("[E2EE] Failed to decrypt raw friend room media:", decErr);
-              textContent = unpackedMedia.type === "image"
-                ? "Unable to decrypt this photo"
-                : "Unable to decrypt this voice message";
+              textContent = mediaFailureText(unpackedMedia.type, decErr);
             }
           } else if (unpackedText && activeChatId && peerKey) {
             try {
@@ -2060,17 +2053,13 @@ export default function Home() {
             console.warn("[E2EE] Failed to decrypt friend message:", decErr);
             msgType = isE2EEAnyMediaEnvelope(data.envelope) ? data.envelope.type : "text";
             displayText = isE2EEAnyMediaEnvelope(data.envelope)
-              ? data.envelope.type === "image"
-                ? "Unable to decrypt this photo"
-                : "Unable to decrypt this voice message"
+              ? mediaFailureText(data.envelope.type, decErr)
               : "Unable to decrypt this message";
           }
         } else {
           msgType = isE2EEAnyMediaEnvelope(data.envelope) ? data.envelope.type : "text";
           displayText = isE2EEAnyMediaEnvelope(data.envelope)
-            ? data.envelope.type === "image"
-              ? "Unable to decrypt this photo"
-              : "Unable to decrypt this voice message"
+            ? mediaFailureText(data.envelope.type)
             : "Unable to decrypt this message";
         }
       }
@@ -3666,41 +3655,11 @@ export default function Home() {
 
   if (!authBootstrapped || isDeletingAccount) {
     return (
-      <main className="min-h-screen relative flex items-center justify-center p-4 bg-[#030308] overflow-hidden select-none">
-        <GalaxyBackground />
-        <div className="relative z-10 w-full max-w-sm mx-auto flex flex-col items-center text-center px-6 py-8 rounded-3xl bg-zinc-900/80 backdrop-blur-xl border border-zinc-800/80 shadow-[0_0_50px_-12px_rgba(99,102,241,0.25)] transition-all">
-          {/* Logo & subtle ambient glow */}
-          <div className="relative mb-5 flex items-center justify-center">
-            <div className="absolute -inset-3 bg-indigo-500/20 rounded-full blur-xl pointer-events-none animate-pulse" />
-            <div className="relative h-14 w-14 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 p-[1.5px] shadow-lg shadow-indigo-500/30">
-              <div className="w-full h-full bg-zinc-950 rounded-[14px] flex items-center justify-center">
-                <span className="text-2xl font-black tracking-tight text-white">
-                  C<span className="text-indigo-400 font-bold">h</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Brand Wordmark */}
-          <h1 className="text-2xl font-extrabold text-white tracking-tight">
-            Chi<span className="text-indigo-400">rp</span>
-          </h1>
-
-          {/* Branded Loading Message */}
-          <p className="mt-2 text-sm text-zinc-300 font-medium">
-            {isDeletingAccount ? "Signing out and resetting..." : "Connecting you to the world..."}
-          </p>
-
-          {/* Sleek Pulsing / Typing Activity Indicator */}
-          <div className="mt-6 flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-indigo-500 animate-pulse [animation-delay:-0.3s]" />
-            <span className="h-2 w-2 rounded-full bg-indigo-400 animate-pulse [animation-delay:-0.15s]" />
-            <span className="h-2 w-2 rounded-full bg-purple-400 animate-pulse" />
-          </div>
-
-          <p className="mt-4 text-[11px] text-zinc-500 font-mono tracking-wide">
-            {isDeletingAccount ? "CLEANING UP" : "INITIALIZING CHIRP"}
-          </p>
+      <main className="chirp-entry">
+        <div className="chirp-loading" role="status">
+          <Image src="/chirp-logo.svg" alt="" width={52} height={52} />
+          <h1>Chirp</h1>
+          <p>{isDeletingAccount ? "Closing your account..." : "Connecting you to the world..."}</p>
         </div>
       </main>
     );
@@ -3712,9 +3671,11 @@ export default function Home() {
 
   if (isAccountDeleted || !profileCompleted) {
     return (
-      <main className="min-h-screen relative flex items-center justify-center p-4 bg-[#030308] overflow-hidden">
-        <GalaxyBackground />
-        <div className="relative z-10 w-full flex justify-center">
+      <main className="chirp-entry chirp-profile-entry">
+        <div className="chirp-profile-layout">
+          <div className="chirp-profile-art" aria-hidden="true">
+            <Image src="/chirp-conversation.webp" alt="" width={680} height={510} loading="eager" sizes="(max-width: 680px) 1px, 420px" />
+          </div>
           <ProfileSetup
             userId={userId}
             onComplete={(savedProfile) => {
@@ -3749,7 +3710,7 @@ export default function Home() {
   // ==========================================
 
   const notificationBanner = notification && (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-zinc-900/95 border border-zinc-700/80 px-4 py-2.5 text-xs font-semibold text-white shadow-2xl flex items-center gap-2 animate-bounce backdrop-blur-md">
+    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-chirp-panel border border-chirp-line px-4 py-2.5 text-xs font-semibold text-foreground shadow-2xl flex items-center gap-2 animate-bounce backdrop-blur-md">
       <span>💬</span>
       <span>{notification}</span>
     </div>
@@ -3766,7 +3727,7 @@ export default function Home() {
 
   // Reusable friend text chat body for both normal mode and in-call drawer mode
   const friendChatBody = (
-    <div className="flex-1 flex flex-col min-h-0 bg-zinc-950">
+    <div className="flex-1 flex flex-col min-h-0 bg-chirp-panel">
       <MessageList
         messages={friendMessages}
         currentUserId={userId}
@@ -3802,7 +3763,7 @@ export default function Home() {
 
   // Reusable stranger text chat body for both normal mode and in-call drawer mode
   const strangerChatBody = (
-    <div className="flex-1 flex flex-col min-h-0 bg-zinc-950">
+    <div className="flex-1 flex flex-col min-h-0 bg-chirp-panel">
       <MessageList
         messages={messages}
         onToggleReaction={handleToggleReaction}
@@ -3812,7 +3773,7 @@ export default function Home() {
 
       {/* Real-time typing indicator */}
       {strangerTyping && (
-        <div className="px-6 py-1.5 text-xs text-zinc-400 animate-pulse bg-zinc-950 flex items-center gap-1.5 border-t border-zinc-900">
+        <div className="px-6 py-1.5 text-xs text-chirp-muted animate-pulse bg-background flex items-center gap-1.5 border-t border-chirp-line">
           <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 animate-ping" />
           Stranger is typing...
         </div>
@@ -3855,10 +3816,32 @@ export default function Home() {
   // RENDER: MAIN APPLICATION (HEADER + SIDEBAR + WORKSPACE)
   // ==========================================
 
+  const activeTab: SidebarTab =
+    currentView === "discover" || currentView === "search-friends" ? "discover"
+      : currentView === "friends" || currentView === "friend-chat" ? "friends" : "chat";
+
+  const openDiscover = () => {
+    if (searchRequestedRef.current) handleCancelSearch();
+    setSearchQuery("");
+    navigateTo("discover");
+  };
+
+  const selectTab = (tab: SidebarTab) => {
+    if (tab === "friends") {
+      if (searchRequestedRef.current) handleCancelSearch();
+      setSearchQuery("");
+      openFriends();
+    } else if (tab === "discover" || tab === "search-friends") {
+      openDiscover();
+    } else if (strangerRoomId && strangerStatus !== "disconnected") {
+      if (currentView !== "stranger-chat") navigateTo("stranger-chat");
+    } else {
+      navigateTo("matching");
+    }
+  };
+
   return (
-    <div className="h-full h-[100dvh] max-h-[100dvh] w-full flex flex-col relative text-zinc-100 overflow-hidden bg-[#030308]">
-      {/* Background galaxy layer */}
-      <GalaxyBackground />
+    <div className="chirp-shell h-full w-full flex flex-col relative overflow-hidden">
 
       {notificationBanner}
 
@@ -3872,15 +3855,10 @@ export default function Home() {
       >
         <AppHeader
           onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
-          onNewChat={() => {
-            if (currentView === "stranger-chat") {
-              handleNextStranger();
-            } else {
-              navigateTo("matching");
-            }
-          }}
-          hasActiveStrangerChat={Boolean(strangerRoomId && strangerStatus !== "disconnected" && currentView !== "stranger-chat")}
-          onReturnToStrangerChat={() => navigateTo("stranger-chat")}
+          sidebarOpen={isSidebarOpen}
+          activeTab={activeTab}
+          onSelectTab={selectTab}
+          pendingRequests={friendRequests.length}
           onOpenProfile={() => setIsEditProfileOpen(true)}
           currentUsername={currentUserProfile?.username}
           currentAvatar={currentUserProfile?.avatar}
@@ -3894,47 +3872,15 @@ export default function Home() {
       </div>
 
       {/* MAIN BODY: SIDEBAR + RIGHT WORKSPACE */}
-      <div className="flex-1 flex min-h-0 w-full overflow-hidden relative z-10">
+      <div className="flex-1 flex min-h-0 w-full overflow-hidden relative">
         {/* LEFT NAVIGATION SIDEBAR */}
         <AppSidebar
           isOpen={isSidebarOpen}
           onClose={() => setIsSidebarOpen(false)}
-          activeTab={
-            currentView === "discover" || currentView === "search-friends"
-              ? "discover"
-              : currentView === "friends" || currentView === "friend-chat"
-              ? "friends"
-              : "chat"
-          }
-          onSelectTab={(tab) => {
-            if (tab === "friends") {
-              openFriends();
-            } else if (tab === "discover" || tab === "search-friends") {
-              navigateTo("discover");
-            } else {
-              if (strangerRoomId && strangerStatus !== "disconnected") {
-                navigateTo("stranger-chat");
-              } else if (currentView !== "stranger-chat") {
-                navigateTo("matching");
-              }
-            }
-          }}
-          hasActiveStrangerChat={Boolean(strangerRoomId && strangerStatus !== "disconnected" && currentView !== "stranger-chat")}
-          onReturnToStrangerChat={() => navigateTo("stranger-chat")}
-          userProfile={currentUserProfile}
+          activeTab={activeTab}
+          onSelectTab={selectTab}
           onOpenEditProfile={() => setIsEditProfileOpen(true)}
-          onStartNewChat={() => {
-            setIsSidebarOpen(false);
-            if (currentView === "stranger-chat") {
-              handleNextStranger();
-            } else {
-              navigateTo("matching");
-            }
-          }}
-          friendsCount={friends.length}
           pendingRequestsCount={friendRequests.length}
-          searchQuery={searchQuery}
-          onSearchQueryChange={setSearchQuery}
           onDeleteAccount={handleDeleteAccount}
         />
 
@@ -3942,77 +3888,32 @@ export default function Home() {
         <main className="flex-1 flex flex-col min-w-0 min-h-0 h-full bg-transparent overflow-hidden relative">
           {/* VIEW: PRIVATE FRIEND CHAT */}
           {currentView === "friend-chat" && (
-            <div className="flex-1 flex flex-col h-full w-full max-w-5xl mx-auto bg-zinc-900/95 backdrop-blur-md sm:border-x border-zinc-800/80 shadow-2xl overflow-hidden">
-              {/* Header */}
-              <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-6 py-2.5 sm:py-3 border-b border-zinc-800/90 bg-zinc-900/95 backdrop-blur-md shrink-0">
-                <button
-                  onClick={closeFriendChat}
-                  className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white border border-zinc-700/60 text-xs font-semibold transition shadow-xs flex items-center gap-1.5 active:scale-95 shrink-0"
-                >
-                  <span>←</span>
-                  <span className="hidden sm:inline">Back to Friends</span>
-                  <span className="sm:hidden">Back</span>
+            <div className="chirp-chat-frame">
+              <header className="chirp-chat-header">
+                <button type="button" className="chirp-icon-button" onClick={closeFriendChat} aria-label="Back to Friends" title="Back to Friends">
+                  <ArrowLeft size={19} />
                 </button>
-
-                <div className="flex-1 min-w-0">
-                  <h1 className="font-bold text-white text-sm truncate flex items-center gap-1.5">
-                    {selectedFriend?.avatar && <span>{selectedFriend.avatar}</span>}
-                    <span className="truncate">{selectedFriend?.username || "Friend"}</span>
-                  </h1>
-                  {selectedFriend?.isOnline ? (
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse inline-block" />
-                      <span>Online</span>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 truncate">
-                      <span className="w-2 h-2 rounded-full bg-zinc-600 inline-block shrink-0" />
-                      <span className="truncate">
-                        Offline
-                        {selectedFriend?.lastSeenAt
-                          ? ` • Last seen ${formatLastSeen(selectedFriend.lastSeenAt)}`
-                          : ""}
-                      </span>
-                    </div>
-                  )}
+                <div className="chirp-chat-person">
+                  <button type="button" className="chirp-avatar" onClick={() => openUserProfile(selectedFriend?.id || null)}
+                    aria-label="View friend profile" title="View friend profile" disabled={!selectedFriend?.id}>
+                    {selectedFriend?.avatar || <UserRound size={20} />}
+                  </button>
+                  <div className="min-w-0">
+                    <h1>{selectedFriend?.username || "Friend"}</h1>
+                    <p className={selectedFriend?.isOnline ? "chirp-presence" : ""}>
+                      {selectedFriend?.isOnline ? "Online" : selectedFriend?.lastSeenAt
+                        ? `Last seen ${formatLastSeen(selectedFriend.lastSeenAt)}` : "Offline"}
+                    </p>
+                  </div>
                 </div>
-
-                {/* 🎥 Video Call Button */}
-                <button
-                  type="button"
-                  onClick={friendVideoCall.startCall}
-                  disabled={
-                    friendVideoCall.callState !== "idle" ||
-                    !selectedFriend?.id ||
-                    !selectedFriend?.isOnline
-                  }
-                  title={
-                    !selectedFriend?.isOnline
-                      ? "Friend is currently offline"
-                      : friendVideoCall.callState !== "idle"
-                      ? "Video call in progress"
-                      : "Start Video Call"
-                  }
-                  className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 active:scale-95 shadow-xs shrink-0 ${
-                    friendVideoCall.callState === "connected" || friendVideoCall.callState === "connecting"
-                      ? "bg-rose-600 text-white hover:bg-rose-500 border border-rose-500/50"
-                      : "bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white border border-indigo-500/40 shadow-indigo-600/20"
-                  } disabled:opacity-40 disabled:cursor-not-allowed`}
-                >
-                  <span>🎥</span>
-                  <span className="hidden sm:inline">Video Call</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openUserProfile(selectedFriend?.id || null)}
-                  disabled={!selectedFriend?.id}
-                  className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-zinc-200 hover:text-white text-xs font-medium transition disabled:opacity-50 flex items-center gap-1 shrink-0"
-                >
-                  <span>👤</span>
-                  <span className="hidden sm:inline">Profile</span>
-                </button>
-              </div>
+                <div className="chirp-chat-actions">
+                  <button type="button" className="chirp-icon-button" onClick={friendVideoCall.startCall}
+                    disabled={friendVideoCall.callState !== "idle" || !selectedFriend?.isOnline}
+                    aria-label="Start video call" title={!selectedFriend?.isOnline ? "Friend is offline" : "Start video call"}>
+                    <Video size={20} />
+                  </button>
+                </div>
+              </header>
 
               {/* VIDEO CALL MODALS */}
               {friendVideoCall.callState === "calling" && (
@@ -4033,10 +3934,10 @@ export default function Home() {
 
               {/* FRIEND CHAT CONTENT: DEDICATED VIDEO OVERLAY OR NORMAL TEXT CHAT */}
               {friendChatLoading ? (
-                <div className="flex-1 flex items-center justify-center bg-zinc-950">
+                <div className="flex-1 flex items-center justify-center bg-background">
                   <div className="text-center">
                     <div className="animate-spin h-7 w-7 border-2 border-indigo-500/30 border-t-indigo-500 rounded-full mx-auto" />
-                    <p className="mt-3 text-xs text-zinc-400">Opening private chat...</p>
+                    <p className="mt-3 text-xs text-chirp-muted">Opening private chat...</p>
                   </div>
                 </div>
               ) : (friendVideoCall.callState === "connecting" || friendVideoCall.callState === "connected" || friendVideoCall.callState === "failed" || friendVideoCall.connectionFailure?.failed) ? (
@@ -4077,148 +3978,76 @@ export default function Home() {
 
           {/* VIEW: FRIENDS PANEL */}
           {currentView === "friends" && (
-            <div className="flex-1 w-full max-w-4xl mx-auto p-3 sm:p-6 overflow-y-auto min-h-0 safe-bottom">
-              <div className="w-full bg-zinc-900/90 backdrop-blur-md border border-zinc-800 rounded-3xl overflow-hidden shadow-2xl">
-                <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800 bg-zinc-950/50">
-                  <div>
-                    <h1 className="text-lg font-bold text-white">Friends & Connections</h1>
-                    <p className="text-xs text-zinc-400 mt-0.5">Manage your requests and private friends</p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setFriendsError("");
-                      navigateTo("matching");
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-200 hover:text-white text-xs font-semibold hover:bg-zinc-700 transition"
-                  >
-                    ← Stranger Chat
-                  </button>
-                </div>
-
-                <div className="p-6 space-y-6">
-                  {friendsError && (
-                    <div className="rounded-2xl bg-red-950/60 border border-red-800/80 text-red-300 px-4 py-2.5 text-xs">
-                      {friendsError}
-                    </div>
-                  )}
-
-                  {/* Friend Requests */}
-                  <section>
-                    <div className="flex items-center justify-between mb-3">
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                        Pending Friend Requests ({friendRequests.length})
-                      </h2>
-                    </div>
-                    <div className="space-y-2.5">
-                      {friendRequests.length === 0 ? (
-                        <p className="text-xs text-zinc-500 py-2">No pending friend requests.</p>
-                      ) : (
-                        friendRequests.map((request) => (
-                          <div
-                            key={request.id}
-                            className="border border-zinc-800 rounded-2xl p-3 bg-zinc-950/40 flex items-center justify-between gap-3"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span className="text-2xl">{request.sender.avatar || "👤"}</span>
-                              <div>
-                                <p className="text-xs font-bold text-white">
-                                  {request.sender.username || "Anonymous"}
-                                </p>
-                                {request.sender.age && (
-                                  <p className="text-[11px] text-zinc-500">Age: {request.sender.age}</p>
-                                )}
-                              </div>
-                            </div>
-                            <div className="flex gap-2">
-                              <button
-                                onClick={() => acceptFriendRequest(request.id)}
-                                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-xs transition"
-                              >
-                                Accept
-                              </button>
-                              <button
-                                onClick={() => rejectFriendRequest(request.id)}
-                                className="px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-300 hover:text-white text-xs font-medium hover:bg-zinc-700 transition"
-                              >
-                                Decline
-                              </button>
-                            </div>
-                          </div>
-                        ))
+            <div className="chirp-workspace">
+              <div className="chirp-workspace-inner">
+                <header className="chirp-page-intro">
+                  <h1>Friends &amp; Connections</h1>
+                  <p>Pick up a private conversation or respond to requests.</p>
+                </header>
+                {friendsError && <p className="chirp-directory-error" role="alert">{friendsError}</p>}
+                <div className="chirp-friends-grid">
+                  <section className="chirp-card chirp-friend-list">
+                    <div className="chirp-list-heading">
+                      <h2>Your Friends <span>{friends.length}</span></h2>
+                      {friends.length > 0 && (
+                        <div className="chirp-search-field">
+                          <Search size={18} aria-hidden="true" />
+                          <input type="search" aria-label="Search friends" placeholder="Search friends" value={searchQuery}
+                            onChange={(event) => setSearchQuery(event.target.value)} />
+                        </div>
                       )}
                     </div>
+                    {friendsLoading ? <p className="chirp-empty-state" role="status">Loading friends?</p>
+                      : filteredFriends.length === 0 ? (
+                        <div className="chirp-empty-state">
+                          <span className="chirp-icon-tile"><UsersRound size={22} /></span>
+                          <h3>{searchQuery ? "No matching friends" : "No friends yet"}</h3>
+                          {!searchQuery && <button type="button" className="chirp-button chirp-button-outline" onClick={openDiscover}>Discover People</button>}
+                        </div>
+                      ) : (
+                        <ul className="chirp-friend-rows">
+                          {filteredFriends.map((item) => (
+                            <li key={item.friendshipId}>
+                              <span className="chirp-avatar" aria-hidden="true">{item.friend.avatar || <UserRound size={22} />}</span>
+                              <div className="chirp-friend-name">
+                                <strong>{item.friend.username || "Anonymous"}</strong>
+                                <small>{item.friend.isOnline ? "Online" : item.friend.lastSeenAt ? `Last seen ${formatLastSeen(item.friend.lastSeenAt)}` : "Offline"}</small>
+                              </div>
+                              <button type="button" className="chirp-button chirp-button-accent" onClick={() => openFriendChat(item)}>
+                                <MessageCircle size={16} /> Chat
+                              </button>
+                              <button type="button" className="chirp-icon-button chirp-remove-friend" title="Remove friend"
+                                aria-label={`Remove ${item.friend.username || "friend"}`} onClick={() => removeFriend(item.friend.id)}>
+                                <UserRoundMinus size={17} />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                   </section>
-
-                  {/* Friend List */}
-                  <section>
-                    <div className="flex items-center justify-between mb-3">
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                        Your Friends ({filteredFriends.length})
-                      </h2>
-                    </div>
-                    <div className="space-y-2.5">
-                      {friendsLoading ? (
-                        <p className="text-xs text-zinc-500 py-2">Loading friends...</p>
-                      ) : filteredFriends.length === 0 ? (
-                        <p className="text-xs text-zinc-500 py-2">
-                          {searchQuery
-                            ? "No friends match your search query."
-                            : "No friends yet. Click 'Add Stranger as Friend' during chat!"}
-                        </p>
-                      ) : (
-                        filteredFriends.map((item) => (
-                          <div
-                            key={item.friendshipId}
-                            className="border border-zinc-800 rounded-2xl p-3 bg-zinc-950/40 flex items-center justify-between gap-3 hover:border-zinc-700 transition"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <div className="relative">
-                                <span className="text-2xl">{item.friend.avatar || "👤"}</span>
-                                <span
-                                  className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-zinc-950 ${
-                                    item.friend.isOnline ? "bg-emerald-500" : "bg-zinc-600"
-                                  }`}
-                                />
-                              </div>
-                              <div>
-                                <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                                  <span>{item.friend.username || "Anonymous"}</span>
-                                  {item.friend.isOnline && (
-                                    <span className="text-[10px] font-normal text-emerald-400">Online</span>
-                                  )}
-                                </p>
-                                <p className="text-[11px] text-zinc-500">
-                                  {item.friend.isOnline
-                                    ? item.friend.age
-                                      ? `Age: ${item.friend.age}`
-                                      : "Active now"
-                                    : item.friend.lastSeenAt
-                                    ? `Last seen ${formatLastSeen(item.friend.lastSeenAt)}`
-                                    : item.friend.age
-                                    ? `Age: ${item.friend.age}`
-                                    : "Offline"}
-                                </p>
-                              </div>
+                  <section className="chirp-card chirp-friend-list">
+                    <div className="chirp-list-heading"><h2>Friend requests <span>{friendRequests.length}</span></h2></div>
+                    {friendRequests.length === 0 ? (
+                      <div className="chirp-empty-state">
+                        <span className="chirp-icon-tile chirp-icon-mint"><Inbox size={21} /></span>
+                        <p>No pending friend requests.</p>
+                      </div>
+                    ) : (
+                      <ul className="chirp-request-rows">
+                        {friendRequests.map((request) => (
+                          <li key={request.id}>
+                            <div className="chirp-request-name">
+                              <span className="chirp-avatar" aria-hidden="true">{request.sender.avatar || <UserRound size={22} />}</span>
+                              <strong>{request.sender.username || "Anonymous"}</strong>
                             </div>
-                            <div className="flex gap-2">
-                              <button
-                                onClick={() => openFriendChat(item)}
-                                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-xs transition flex items-center gap-1"
-                              >
-                                <span>💬</span>
-                                <span>Chat</span>
-                              </button>
-                              <button
-                                onClick={() => removeFriend(item.friend.id)}
-                                className="px-3 py-1.5 rounded-xl bg-zinc-800/80 hover:bg-red-950/60 hover:text-red-400 text-zinc-400 text-xs font-medium border border-zinc-700/40 transition"
-                              >
-                                Remove
-                              </button>
+                            <div className="chirp-request-actions">
+                              <button type="button" className="chirp-button chirp-button-accent" onClick={() => acceptFriendRequest(request.id)}>Accept</button>
+                              <button type="button" className="chirp-button chirp-button-outline" onClick={() => rejectFriendRequest(request.id)}>Decline</button>
                             </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </section>
                 </div>
               </div>
@@ -4229,7 +4058,6 @@ export default function Home() {
           {(currentView === "discover" || currentView === "search-friends") && (
             <DiscoverPeopleView
               currentUserId={userId || ""}
-              onBack={() => navigateTo("matching")}
               onOpenProfile={(targetUserId) => openUserProfile(targetUserId)}
               onOpenPrivateChat={(friendData) => {
                 const targetFriendship = friends.find(
@@ -4262,7 +4090,7 @@ export default function Home() {
 
           {/* VIEW: ACTIVE STRANGER CHAT */}
           {currentView === "stranger-chat" && (
-            <div className="flex-1 flex flex-col h-full w-full max-w-5xl mx-auto bg-zinc-900 sm:border-x border-zinc-800/80 shadow-2xl overflow-hidden">
+            <div className="chirp-chat-frame">
               <ChatHeader
                 onViewProfile={() => openUserProfile(strangerUserId)}
                 strangerAvatar={viewProfile?.avatar || "👤"}
@@ -4271,7 +4099,7 @@ export default function Home() {
                 onReport={() => setIsReportOpen(true)}
                 onBlock={handleBlockStranger}
                 status={strangerStatus}
-                onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
+                onEndChat={handleExitStrangerChat}
                 onStartVideoCall={videoCall.startCall}
                 isVideoCallActive={videoCall.callState === "connected" || videoCall.callState === "connecting"}
                 isVideoCallDisabled={videoCall.callState !== "idle" || strangerStatus === "disconnected"}
@@ -4321,319 +4149,45 @@ export default function Home() {
                   {strangerChatBody}
                 </VideoCallOverlay>
               ) : (
-                /* NORMAL FULL-SIZE TEXT CHAT MODE */
                 <div className="flex-1 flex flex-col min-h-0">
-                  {/* Compatibility score (moved into UserProfileModal for mobile; kept on desktop) */}
-                  {matchScore !== null && (
-                    <div className="hidden sm:block text-center py-1.5 bg-zinc-950/80 text-xs font-semibold text-zinc-400 border-b border-zinc-800/80">
-                      Match compatibility:{" "}
-                      <span className="text-indigo-400 font-bold">{Math.round(matchScore)}%</span>
-                    </div>
-                  )}
-
-                  {/* Add Friend Banner (integrated into UserProfileModal for mobile; kept on desktop) */}
-                  <div className="hidden sm:flex px-4 py-2 border-b border-zinc-800/80 bg-zinc-950/60 items-center justify-between shrink-0">
-                    {isAlreadyFriend ? (
-                      <div className="w-full text-center bg-indigo-950/40 border border-indigo-800/50 text-indigo-300 py-1.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
-                        <span>✓</span>
-                        <span>Already Friends</span>
-                      </div>
-                    ) : friendRequestSent ? (
-                      <div className="w-full text-center bg-emerald-950/50 border border-emerald-800/60 text-emerald-300 py-1.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
-                        <span>✓</span>
-                        <span>Friend request sent</span>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={sendFriendRequest}
-                        disabled={!strangerUserId || isSendingFriendRequest}
-                        className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-1.5 rounded-xl text-xs font-semibold transition disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed shadow-xs flex items-center justify-center gap-1.5 active:scale-98"
-                      >
-                        <span>👥</span>
-                        <span>{isSendingFriendRequest ? "Sending request..." : "Add Stranger as Friend"}</span>
+                  <div className="chirp-chat-context">
+                    {matchScore !== null && <span>Match compatibility <strong>{Math.round(matchScore)}%</strong></span>}
+                    {isAlreadyFriend ? <span>Already friends</span> : friendRequestSent ? <span>Friend request sent</span> : (
+                      <button type="button" className="chirp-text-button" onClick={sendFriendRequest}
+                        disabled={!strangerUserId || isSendingFriendRequest}>
+                        {isSendingFriendRequest ? "Sending request?" : "Add Stranger as Friend"}
                       </button>
                     )}
                   </div>
-
-                  {/* Full size message list and composer */}
                   {strangerChatBody}
-
-                  {/* Action Footer: Next Stranger & End Chat (compacted to preserve vertical screen space) */}
-                  <div className="grid grid-cols-2 border-t border-zinc-800/90 divide-x divide-zinc-800/90 bg-zinc-900 shrink-0 safe-bottom">
-                    <button
-                      onClick={handleNextStranger}
-                      className="py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-indigo-400 hover:bg-zinc-800 transition flex items-center justify-center gap-1.5 active:scale-95"
-                    >
-                      <span>⏭️</span>
-                      <span>Next Stranger</span>
-                    </button>
-                    <button
-                      onClick={handleExitStrangerChat}
-                      className="py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-rose-400 hover:bg-zinc-800 transition flex items-center justify-center gap-1.5 active:scale-95"
-                    >
-                      <span>✕</span>
-                      <span>End Chat</span>
-                    </button>
-                  </div>
                 </div>
               )}
             </div>
           )}
 
-          {/* VIEW: MAIN MATCHING SETUP SCREEN */}
           {currentView === "matching" && (
-            <div className="flex-1 w-full flex flex-col items-center justify-start p-3 sm:p-6 md:p-8 overflow-y-auto min-h-0 safe-bottom">
-              <div className="w-full max-w-lg bg-zinc-900/90 backdrop-blur-md border border-zinc-800/90 rounded-3xl p-4 sm:p-6 md:p-8 shadow-2xl text-zinc-100 my-auto">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-white text-center tracking-tight">
-                  Stranger Chat
-                </h1>
-                <p className="text-zinc-400 mt-1.5 text-center text-xs sm:text-sm">
-                  Connect anonymously with people worldwide matching your interests.
-                </p>
-
-                {/* Active Stranger Chat Resume Banner */}
-                {strangerRoomId && strangerStatus !== "disconnected" && (
-                  <div className="mt-5 p-3.5 rounded-2xl bg-indigo-950/50 border border-indigo-500/40 flex items-center justify-between gap-3 animate-fadeIn">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-white truncate">Active Stranger Chat</p>
-                        <p className="text-[11px] text-indigo-300 truncate">Your conversation is still active</p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigateTo("stranger-chat")}
-                      className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-xs shrink-0 active:scale-95"
-                    >
-                      Return to Chat →
-                    </button>
-                  </div>
-                )}
-
-                {/* Friends & Requests shortcut banner */}
-                <button
-                  onClick={openFriends}
-                  className="mt-6 w-full border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800 text-zinc-200 px-5 py-3 rounded-2xl text-xs font-semibold transition flex items-center justify-between"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span>👥</span>
-                    <span>Friends & Requests</span>
-                  </div>
-                  {friendRequests.length > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold">
-                      {friendRequests.length} new
-                    </span>
-                  )}
-                </button>
-
-                {/* Language selection */}
-                <div className="mt-5">
-                  <label htmlFor="pref-language" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                    Language
-                  </label>
-                  <select
-                    id="pref-language"
-                    aria-label="Language"
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value)}
-                    className="w-full border border-zinc-800 bg-zinc-950 rounded-2xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500 transition"
-                  >
-                    <option>English</option>
-                    <option>Hindi</option>
-                    <option>Kannada</option>
-                    <option>Telugu</option>
-                    <option>Tamil</option>
-                    <option>Spanish</option>
-                  </select>
-                </div>
-
-                {/* Interests selection */}
-                <div className="mt-5">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                    Interests
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    {availableInterests.map((interest) => (
-                      <button
-                        key={interest}
-                        type="button"
-                        onClick={() => toggleInterest(interest)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
-                          interests.includes(interest)
-                            ? "bg-indigo-600 text-white border-indigo-500 shadow-sm shadow-indigo-600/30"
-                            : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-700 hover:text-zinc-200"
-                        }`}
-                      >
-                        #{interest}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Match Goal */}
-                <div className="mt-5">
-                  <label htmlFor="pref-goal" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                    What are you looking for?
-                  </label>
-                  <select
-                    id="pref-goal"
-                    aria-label="What are you looking for?"
-                    value={goal}
-                    onChange={(e) => setGoal(e.target.value)}
-                    className="w-full border border-zinc-800 bg-zinc-950 rounded-2xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500 transition"
-                  >
-                    {CANONICAL_GOALS.map((g) => (
-                      <option key={g.value} value={g.value}>
-                        {g.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Save Preferences Button */}
-                <div className="mt-4 flex items-center justify-between pt-3 border-t border-zinc-800/80">
-                  <span className="text-[11px] text-zinc-500">
-                    Syncs to your profile &amp; sidebar
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleSavePreferences}
-                    disabled={savingPreferences}
-                    className="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white border border-zinc-700/60 text-xs font-semibold transition active:scale-95 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shadow-xs"
-                    title="Save your current language, interests, and goal"
-                  >
-                    <span>💾</span>
-                    <span>{savingPreferences ? "Saving..." : "Save Preferences"}</span>
-                  </button>
-                </div>
-
-                {/* Action / Matchmaking States */}
-                {matchingMode === "idle" && !waiting ? (
-                  <button
-                    onClick={findStranger}
-                    className="mt-6 w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white px-6 py-3.5 rounded-2xl font-bold text-sm transition shadow-lg shadow-indigo-600/30 active:scale-98 flex items-center justify-center gap-2"
-                  >
-                    <span>⚡</span>
-                    <span>Find a Stranger</span>
-                  </button>
-                ) : matchingMode === "no-one-live" ? (
-                  /* PART 3: NO-LIVE-STRANGER EXPERIENCE */
-                  <div className="mt-6 p-5 sm:p-6 rounded-2xl bg-zinc-950/80 border border-zinc-800 text-center space-y-4 animate-fadeIn">
-                    <div className="w-12 h-12 rounded-2xl bg-indigo-600/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center text-2xl mx-auto">
-                      😔
-                    </div>
-                    <div>
-                      <h3 className="text-base font-bold text-white">
-                        No one is live right now
-                      </h3>
-                      <p className="mt-1.5 text-xs text-zinc-400 leading-relaxed max-w-sm mx-auto">
-                        There isn&apos;t a stranger available at the moment. You can keep waiting for someone to come online, or discover people already on Chirp.
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={handleKeepWaiting}
-                        className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/30 transition flex items-center justify-center gap-2 active:scale-95"
-                      >
-                        <span>⏳</span>
-                        <span>Keep Waiting</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleCancelSearch();
-                          navigateTo("discover");
-                        }}
-                        className="w-full py-2.5 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white border border-zinc-700/60 text-xs font-semibold transition flex items-center justify-center gap-2 active:scale-95"
-                      >
-                        <span>🌟</span>
-                        <span>Discover People</span>
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleCancelSearch}
-                      className="text-xs text-zinc-500 hover:text-rose-400 transition"
-                    >
-                      Cancel Search
-                    </button>
-                  </div>
-                ) : (
-                  /* PART 4: KEEP WAITING / SEARCHING QUEUE STATE */
-                  <div className="mt-6 text-center py-6 px-4 bg-zinc-950/80 rounded-2xl border border-zinc-800 space-y-3 animate-fadeIn">
-                    <div className="relative w-12 h-12 mx-auto flex items-center justify-center">
-                      <div className="absolute inset-0 rounded-full border-2 border-indigo-500/40 animate-ping" />
-                      <div className="w-10 h-10 rounded-full bg-indigo-600/20 border border-indigo-500/40 text-indigo-400 flex items-center justify-center text-lg">
-                        🔎
-                      </div>
-                    </div>
-                    <div>
-                      <p className="text-white font-bold text-sm">Looking for a stranger...</p>
-                      <p className="mt-1 text-xs text-zinc-400">
-                        You&apos;re in the matchmaking queue. We&apos;ll connect you automatically when someone becomes available.
-                      </p>
-                    </div>
-
-                    {/* Real session elapsed timer */}
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-xs font-mono font-semibold text-indigo-400">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span>
-                        Searching for {String(Math.floor(searchElapsedSeconds / 60)).padStart(2, "0")}:
-                        {String(searchElapsedSeconds % 60).padStart(2, "0")}
-                      </span>
-                    </div>
-
-                    <div className="pt-2 flex justify-center">
-                      <button
-                        type="button"
-                        onClick={handleCancelSearch}
-                        className="px-4 py-1.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-rose-400 text-xs font-medium border border-zinc-700/40 transition active:scale-95"
-                      >
-                        Cancel Search
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* PART 5: DIRECT MAIN-SCREEN ACCESS TO DISCOVER PEOPLE */}
-              <div className="w-full max-w-lg mt-4 bg-zinc-900/80 backdrop-blur-md border border-zinc-800/80 hover:border-zinc-700/80 rounded-3xl p-5 sm:p-6 shadow-xl transition">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-11 h-11 rounded-2xl bg-indigo-600/15 border border-indigo-500/25 text-indigo-400 flex items-center justify-center text-xl shrink-0 mt-0.5">
-                      🌟
-                    </div>
-                    <div>
-                      <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                        <span>Discover People</span>
-                        <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-2 py-0.5 rounded-full">
-                          Community
-                        </span>
-                      </h2>
-                      <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                        Looking for lasting connections? Browse real Chirp members, search by interests, filter by gender or online status, and chat privately anytime.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => navigateTo("discover")}
-                  className="mt-4 w-full py-2.5 px-4 rounded-2xl bg-zinc-800/90 hover:bg-zinc-700 text-zinc-100 hover:text-white border border-zinc-700/70 text-xs font-bold transition flex items-center justify-center gap-2 shadow-xs active:scale-98"
-                >
-                  <span>👥</span>
-                  <span>Browse Registered Members</span>
-                  <span className="text-zinc-400 text-[11px] font-normal">→</span>
-                </button>
-              </div>
-            </div>
+            <MatchWorkspace
+              mode={matchingMode}
+              waiting={waiting}
+              elapsed={searchElapsedSeconds}
+              hasActiveChat={Boolean(strangerRoomId && strangerStatus !== "disconnected")}
+              pendingRequests={friendRequests.length}
+              language={language}
+              goal={goal}
+              interests={interests}
+              availableInterests={availableInterests}
+              savingPreferences={savingPreferences}
+              onFind={findStranger}
+              onReturn={() => navigateTo("stranger-chat")}
+              onCancel={handleCancelSearch}
+              onKeepWaiting={handleKeepWaiting}
+              onOpenDiscover={openDiscover}
+              onOpenFriends={() => selectTab("friends")}
+              onLanguageChange={setLanguage}
+              onGoalChange={setGoal}
+              onToggleInterest={toggleInterest}
+              onSavePreferences={handleSavePreferences}
+            />
           )}
         </main>
       </div>

@@ -320,8 +320,8 @@ export default function AudioPlayer({
       <div
         className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium ${
           isMe
-            ? "bg-indigo-900/40 border border-indigo-500/30 text-indigo-200"
-            : "bg-zinc-800 border border-zinc-700 text-zinc-400"
+            ? "bg-chirp-tint border border-chirp-line text-chirp-accent"
+            : "bg-chirp-subtle border border-chirp-line text-chirp-muted"
         }`}
       >
         <span className="text-sm">⚠️</span>
@@ -333,7 +333,7 @@ export default function AudioPlayer({
   return (
     <div
       className={`flex items-center gap-2.5 sm:gap-3 rounded-2xl p-2 sm:p-2.5 min-w-[190px] xs:min-w-[230px] sm:min-w-[240px] max-w-[300px] select-none transition-all ${
-        isMe ? "text-white" : "text-zinc-900"
+        isMe ? "text-chirp-accent" : "text-foreground"
       }`}
     >
       <audio ref={audioRef} src={resolvedSrc} preload="auto" />
@@ -344,7 +344,7 @@ export default function AudioPlayer({
         onClick={togglePlay}
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base font-bold transition transform active:scale-95 ${
           isMe
-            ? "bg-white text-zinc-900 hover:bg-zinc-100"
+            ? "bg-chirp-accent text-white hover:bg-indigo-800"
             : "bg-zinc-900 text-white hover:bg-zinc-800"
         }`}
         aria-label={isPlaying ? "Pause voice note" : "Play voice note"}
@@ -374,13 +374,13 @@ export default function AudioPlayer({
           {/* BACKGROUND TRACK */}
           <div
             className={`h-2 w-full rounded-full overflow-hidden ${
-              isMe ? "bg-white/20" : "bg-zinc-200"
+              isMe ? "bg-indigo-200" : "bg-zinc-200"
             }`}
           >
             {/* PROGRESS FILL */}
             <div
               className={`h-full transition-all duration-75 ${
-                isMe ? "bg-white" : "bg-zinc-900"
+                isMe ? "bg-chirp-accent" : "bg-zinc-900"
               }`}
               style={{ width: `${progressPercent}%` }}
             />
@@ -388,9 +388,7 @@ export default function AudioPlayer({
         </div>
 
         <div
-          className={`flex items-center justify-between text-[11px] font-mono tracking-tight ${
-            isMe ? "text-zinc-300" : "text-zinc-500"
-          }`}
+          className="flex items-center justify-between text-[11px] font-mono tracking-tight text-chirp-muted"
         >
           <span>{formatTime(currentTime)}</span>
           <span>{formatTime(duration)}</span>
@@ -403,7 +401,7 @@ export default function AudioPlayer({
         onClick={toggleSpeed}
         className={`rounded-lg px-1.5 py-0.5 text-[11px] font-semibold transition ${
           isMe
-            ? "bg-white/10 text-white hover:bg-white/20"
+            ? "bg-white/75 text-chirp-accent hover:bg-white"
             : "bg-zinc-200 text-zinc-700 hover:bg-zinc-300"
         }`}
         title="Playback Speed"

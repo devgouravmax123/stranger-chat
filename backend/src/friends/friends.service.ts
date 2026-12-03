@@ -855,6 +855,7 @@ export class FriendsService {
     const whereClause: any = {
       id: { not: currentUserId },
       isBanned: false,
+      username: { not: null },
     };
 
     // 1. Text search on username

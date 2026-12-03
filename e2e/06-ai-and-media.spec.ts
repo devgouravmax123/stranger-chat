@@ -88,6 +88,7 @@ test.describe('G & H. AI Suggestions, Media Attachments & Voice Recorder', () =>
     const objects = new Map<string, Buffer>();
     const diagnostics: string[] = [];
     let rejectUpload = true;
+    let rejectDownload = true;
     const photo = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=',
       'base64',
@@ -96,7 +97,8 @@ test.describe('G & H. AI Suggestions, Media Attachments & Voice Recorder', () =>
       for (const context of [contextA, contextB]) {
         await context.route(`${storageUrl}/**`, async (route) => {
           const request = route.request();
-          const path = new URL(request.url()).pathname;
+          const url = new URL(request.url());
+          const path = url.pathname;
           const headers = {
             'access-control-allow-origin': '*',
             'access-control-allow-methods': 'GET, PUT, OPTIONS',
@@ -104,6 +106,8 @@ test.describe('G & H. AI Suggestions, Media Attachments & Voice Recorder', () =>
           };
           if (request.method() === 'OPTIONS') {
             await route.fulfill({ status: 204, headers });
+          } else if ([...url.searchParams.keys()].some((name) => name.toLowerCase().startsWith('x-amz-checksum-'))) {
+            await route.fulfill({ status: 400, headers });
           } else if (request.method() === 'PUT') {
             if (rejectUpload) {
               rejectUpload = false;
@@ -114,7 +118,12 @@ test.describe('G & H. AI Suggestions, Media Attachments & Voice Recorder', () =>
             }
           } else {
             const body = objects.get(path);
-            await route.fulfill({ status: body ? 200 : 404, headers, body });
+            if (rejectDownload && context === contextB) {
+              rejectDownload = false;
+              await route.fulfill({ status: 403, headers });
+            } else {
+              await route.fulfill({ status: body ? 200 : 404, headers, body });
+            }
           }
         });
       }
@@ -146,6 +155,8 @@ test.describe('G & H. AI Suggestions, Media Attachments & Voice Recorder', () =>
       await expect(pageA.getByText(/Photo could not be sent/)).toBeVisible();
       await expect(pageA.getByRole('button', { name: 'Remove attachment' })).toBeVisible();
       await send.click();
+      await expect(pageB.getByText('Unable to download this photo. Reload the page to retry.')).toBeVisible();
+      await pageB.reload();
       const receivedPhoto = pageB.getByRole('img', { name: 'Encrypted photo', exact: true });
       await expect(receivedPhoto).toBeVisible();
       await expect.poll(() => receivedPhoto.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
