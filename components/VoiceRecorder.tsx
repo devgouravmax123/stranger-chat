@@ -10,7 +10,7 @@ export type VoiceRecorderHandle = {
 };
 
 type VoiceRecorderProps = {
-  onRecorded: (audioBlob: Blob) => void;
+  onRecorded: (audioBlob: Blob) => Promise<boolean>;
   disabled?: boolean;
   disabledReason?: string;
   buttonClassName?: string;
@@ -32,6 +32,9 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const durationRef = useRef(0);
+  const recordingRequestRef = useRef(0);
+  const requestingMicrophoneRef = useRef(false);
+  const sendingRef = useRef(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const previewUrlRef = useRef<string | null>(null);
@@ -65,6 +68,7 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      recordingRequestRef.current += 1;
       cleanupHardware();
       if (audioRef.current) {
         try {
@@ -117,13 +121,15 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
   };
 
   const startRecording = async () => {
-    if (disabled) return;
+    if (disabled || requestingMicrophoneRef.current || recording || sendingRef.current) return;
 
     // Reset preview if exists
     cancelRecording();
+    const request = recordingRequestRef.current;
+    requestingMicrophoneRef.current = true;
 
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
         alert("Your browser does not support microphone access.");
         return;
       }
@@ -138,8 +144,14 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
           },
         });
       } catch (constraintErr: any) {
+        if (request !== recordingRequestRef.current || constraintErr?.name !== "OverconstrainedError") throw constraintErr;
         console.warn("[VoiceRecorder] getUserMedia with constraints failed, falling back to basic audio capture", constraintErr);
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+
+      if (request !== recordingRequestRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
       }
 
       stream.getAudioTracks().forEach((track) => {
@@ -156,12 +168,14 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
       mediaRecorderRef.current = mediaRecorder;
 
       mediaRecorder.ondataavailable = (e) => {
+        if (request !== recordingRequestRef.current) return;
         if (e.data && e.data.size > 0) {
           chunksRef.current.push(e.data);
         }
       };
 
       mediaRecorder.onerror = (e) => {
+        if (request !== recordingRequestRef.current) return;
         console.error("[VoiceRecorder] Recording error:", e);
         cleanupHardware();
         setRecording(false);
@@ -170,6 +184,7 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
       };
 
       mediaRecorder.onstop = () => {
+        if (request !== recordingRequestRef.current) return;
         const finalMime = mediaRecorder.mimeType || mimeType || "audio/webm";
         const blob = new Blob(chunksRef.current, { type: finalMime });
         const finalSecs = durationRef.current;
@@ -224,6 +239,7 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
         });
       }, 1000);
     } catch (err: any) {
+      if (request !== recordingRequestRef.current) return;
       console.error("[VoiceRecorder] Microphone access error:", err);
       cleanupHardware();
       setRecording(false);
@@ -234,6 +250,8 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
         msg = "Your microphone isn't available right now.";
       }
       alert(msg);
+    } finally {
+      requestingMicrophoneRef.current = false;
     }
   };
 
@@ -259,6 +277,7 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
   };
 
   const cancelRecording = useCallback(() => {
+    recordingRequestRef.current += 1;
     if (audioRef.current) {
       try {
         audioRef.current.pause();
@@ -300,9 +319,10 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
     cancelRecording,
   }));
 
-  const sendRecordedVoice = (blobToSend?: Blob) => {
+  const sendRecordedVoice = async (blobToSend?: Blob) => {
     const targetBlob = blobToSend || recordedBlob;
-    if (!targetBlob || targetBlob.size === 0) return;
+    if (disabled || sendingRef.current || !targetBlob || targetBlob.size === 0) return;
+    const request = recordingRequestRef.current;
 
     if (audioRef.current) {
       try {
@@ -311,11 +331,11 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
       } catch {}
     }
     setIsPlaying(false);
+    sendingRef.current = true;
     setIsSending(true);
 
     try {
-      onRecorded(targetBlob);
-    } finally {
+      if (!(await onRecorded(targetBlob)) || recordingRequestRef.current !== request) return;
       if (previewUrlRef.current) {
         try {
           URL.revokeObjectURL(previewUrlRef.current);
@@ -326,9 +346,11 @@ const VoiceRecorder = forwardRef<VoiceRecorderHandle, VoiceRecorderProps>(functi
       setPreviewUrl(null);
       setDuration(0);
       setRecordedDuration(0);
-      setIsSending(false);
       chunksRef.current = [];
       setPreviewError("");
+    } finally {
+      sendingRef.current = false;
+      setIsSending(false);
     }
   };
 

@@ -10,8 +10,8 @@ type MessageInputProps = {
   message: string;
   setMessage: (message: string) => void;
   sendMessage: () => void;
-  onVoiceRecorded?: (audioBlob: Blob) => void;
-  onImageSelected?: (file: File) => void;
+  onVoiceRecorded?: (audioBlob: Blob) => Promise<boolean>;
+  onImageSelected?: (file: File) => Promise<boolean>;
   replyingTo?: Message | null;
   onCancelReply?: () => void;
   onTypingStart?: () => void;
@@ -39,6 +39,8 @@ export default function MessageInput({
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [attachedPreviewUrl, setAttachedPreviewUrl] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [sendingImage, setSendingImage] = useState(false);
+  const sendingImageRef = useRef(false);
   const [voiceRecordingState, setVoiceRecordingState] = useState<"idle" | "recording" | "recorded">("idle");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const voiceRecorderRef = useRef<VoiceRecorderHandle | null>(null);
@@ -90,7 +92,7 @@ export default function MessageInput({
   // ==========================================
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleSend();
     }
@@ -107,12 +109,6 @@ export default function MessageInput({
   // ==========================================
   // VOICE
   // ==========================================
-
-  const handleVoiceRecorded = (audioBlob: Blob) => {
-    if (onVoiceRecorded) {
-      onVoiceRecorded(audioBlob);
-    }
-  };
 
   // ==========================================
   // FILE / IMAGE SELECTION & VALIDATION
@@ -189,23 +185,26 @@ export default function MessageInput({
   // SEND MESSAGE / IMAGE
   // ==========================================
 
-  const handleSend = () => {
+  const handleSend = async () => {
+    if (disabled || sendingImageRef.current) return;
     if (isTypingRef.current && onTypingStop) {
       isTypingRef.current = false;
       onTypingStop();
     }
 
     if (attachedFile && onImageSelected) {
-      onImageSelected(attachedFile);
-      // Revoke the attached preview URL since page will handle optimistic display
-      if (attachedPreviewUrl) {
-        try {
-          URL.revokeObjectURL(attachedPreviewUrl);
-        } catch {}
+      sendingImageRef.current = true;
+      setSendingImage(true);
+      try {
+        if (await onImageSelected(attachedFile)) {
+          setAttachedFile((file) => file === attachedFile ? null : file);
+          setAttachedPreviewUrl((url) => url === attachedPreviewUrl ? null : url);
+          setImageError(null);
+        }
+      } finally {
+        sendingImageRef.current = false;
+        setSendingImage(false);
       }
-      setAttachedFile(null);
-      setAttachedPreviewUrl(null);
-      setImageError(null);
     } else if (message.trim() !== "") {
       sendMessage();
     }
@@ -351,8 +350,8 @@ export default function MessageInput({
             <div className={isVoiceActive ? "w-full" : "hidden"}>
               <VoiceRecorder
                 ref={voiceRecorderRef}
-                onRecorded={handleVoiceRecorded}
-                disabled={disabled || isVoiceDisabled}
+                onRecorded={onVoiceRecorded ?? (async () => false)}
+                disabled={disabled || isVoiceDisabled || !onVoiceRecorded}
                 disabledReason={voiceDisabledReason}
                 onRecordingStateChange={setVoiceRecordingState}
               />
@@ -365,14 +364,13 @@ export default function MessageInput({
                 type="button"
                 onClick={() => setShowEmojiPicker((previous) => !previous)}
                 disabled={disabled}
-                className="hidden sm:flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-700/60 text-lg sm:text-xl transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 items-center justify-center text-zinc-200"
+                className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-700/60 text-lg sm:text-xl transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 items-center justify-center text-zinc-200"
                 aria-label="Emoji"
               >
                 😊
               </button>
 
-              {/* PHOTO / MEDIA ATTACH (Visible on desktop & mobile when input is empty, hidden when typing) */}
-              {!hasInput && (
+              {!attachedFile && onImageSelected && (
                 <button
                   type="button"
                   onClick={handlePhotoClick}
@@ -439,7 +437,7 @@ export default function MessageInput({
                   <button
                     type="button"
                     onClick={handleSend}
-                    disabled={disabled}
+                    disabled={disabled || sendingImage}
                     className="absolute right-1 sm:right-1.5 flex h-8 w-8 sm:h-8 sm:w-8 items-center justify-center rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-md active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                     title="Send message"
                     aria-label="Send message"

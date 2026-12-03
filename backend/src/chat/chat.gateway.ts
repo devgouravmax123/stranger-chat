@@ -49,6 +49,7 @@ interface UserProfile {
 }
 
 interface SendMessageDto {
+  chatId?: string;
   text?: string;
   envelope?: BackendE2EEAnyEnvelope;
   clientId?: string;
@@ -57,6 +58,7 @@ interface SendMessageDto {
 
 interface SendFriendMessageDto {
   roomId: string;
+  chatId?: string;
   senderId?: string;
   text?: string;
   envelope?: BackendE2EEAnyEnvelope;
@@ -115,6 +117,13 @@ export class ChatGateway implements OnGatewayInit {
 
   // In-memory fallback structures when Redis is offline
   private inMemoryWaitingUsers: WaitingUser[] = [];
+  private matchmakingOperations: Promise<void> = Promise.resolve();
+
+  private runMatchmakingOperation(operation: () => Promise<void>) {
+    const next = this.matchmakingOperations.then(operation);
+    this.matchmakingOperations = next.catch(() => {});
+    return next;
+  }
   private inMemoryUserRooms = new Map<string, string>();
   private inMemorySocketUsers = new Map<string, string>();
   private inMemoryUserSockets = new Map<string, Set<string>>();
@@ -388,6 +397,14 @@ export class ChatGateway implements OnGatewayInit {
   }
 
   async handleUserAccountDeleted(userId: string) {
+    const call = this.getActiveCallForUser(userId);
+    if (call) {
+      this.clearActiveCallSession(call.callId);
+      const peerId = call.callerId === userId ? call.receiverId : call.callerId;
+      const ended = { roomId: call.roomId, callId: call.callId, reason: 'account_deleted' };
+      this.server.to(call.roomId).emit('video_call_ended', ended);
+      if (peerId) this.server.to(`user:${peerId}`).emit('video_call_ended', ended);
+    }
     const sockets = this.inMemoryUserSockets.get(userId);
     if (sockets) {
       for (const socketId of Array.from(sockets)) {
@@ -455,6 +472,7 @@ export class ChatGateway implements OnGatewayInit {
             ]);
 
             socket.emit('matched', {
+              resumed: true,
               roomId: activeMatch.roomId,
               chatId: activeMatch.chatId,
               userId,
@@ -466,11 +484,13 @@ export class ChatGateway implements OnGatewayInit {
 
             this.server.to(activeMatch.roomId).emit('stranger_online');
             console.log(`[Session Restore] Restored active stranger session in room ${activeMatch.roomId} for user ${userId}`);
+            return;
           }
         }
       } catch (restoreErr) {
         console.warn(`[Session Restore] Error restoring session for user ${userId}:`, restoreErr);
       }
+      socket.emit('stranger_session_missing');
     } else {
       socket.emit('auth_error', {
         message: 'Authentication failed: invalid, expired, or missing session token for user identity',
@@ -495,7 +515,7 @@ export class ChatGateway implements OnGatewayInit {
     @ConnectedSocket() socket: Socket,
     @MessageBody() data: { roomId: string },
   ) {
-    if (!data?.roomId) return;
+    if (!data?.roomId?.startsWith('friend-') || !socket.rooms.has(data.roomId)) return;
     const activeCall = this.getActiveCallForRoom(data.roomId);
     if (activeCall) {
       this.clearActiveCallSession(activeCall.callId);
@@ -505,11 +525,6 @@ export class ChatGateway implements OnGatewayInit {
       });
     }
     socket.leave(data.roomId);
-    this.inMemoryUserRooms.delete(socket.id);
-    this.inMemorySocketChats.delete(socket.id);
-    if (this.redis.getIsConnected()) {
-      await this.redis.setSocketMapping(socket.id, { roomId: undefined, chatId: undefined });
-    }
   }
 
   // ==========================================
@@ -521,10 +536,17 @@ export class ChatGateway implements OnGatewayInit {
     @ConnectedSocket() socket: Socket,
     @MessageBody() preferences: MatchPreferences,
   ) {
+    return this.runMatchmakingOperation(() => this.findStrangerInQueue(socket, preferences));
+  }
+
+  private async findStrangerInQueue(socket: Socket, preferences: MatchPreferences, chatEnded = false) {
+    if (socket.connected === false) return;
     // Rate limit matching requests (max 3 per 5 sec)
     const isAllowed = await this.redis.checkRateLimit(socket.id, 'find_stranger', 3, 5);
     if (!isAllowed) {
       socket.emit('rate_limit_exceeded', {
+        action: 'matchmaking',
+        chatEnded,
         message: "You're searching too quickly. Please wait a moment.",
       });
       return;
@@ -556,6 +578,7 @@ export class ChatGateway implements OnGatewayInit {
       });
 
       if (activeChat && !activeChat.endedAt) {
+        if (this.redis.getIsConnected()) await this.redis.removeWaitingUserBySocketId(socket.id);
         socket.emit('already_in_match', {
           message: 'You are already in match',
         });
@@ -609,6 +632,7 @@ export class ChatGateway implements OnGatewayInit {
           unmatchableCandidates.push(candidate);
           continue;
         }
+        if (await this.getUserActiveSession(candidate.userId)) continue;
 
         waitingCandidate = candidate;
         break;
@@ -631,7 +655,6 @@ export class ChatGateway implements OnGatewayInit {
 
         socket.emit('waiting');
         console.log(`[Matchmaking] User ${userId} (${socket.id}) added to Redis waiting queue`);
-        setTimeout(() => this.sweepWaitingQueue(), 50);
         return;
       }
 
@@ -663,11 +686,8 @@ export class ChatGateway implements OnGatewayInit {
     for (let i = 0; i < this.inMemoryWaitingUsers.length; i++) {
       const candidate = this.inMemoryWaitingUsers[i];
       const candidateUserId = this.inMemorySocketUsers.get(candidate.socket.id);
-      if (
-        candidateUserId &&
-        candidateUserId !== userId &&
-        !ineligibleUserIds.has(candidateUserId)
-      ) {
+      if (candidateUserId && candidateUserId !== userId &&
+          !ineligibleUserIds.has(candidateUserId) && !this.inMemoryUserActiveMatches.has(candidateUserId)) {
         matchIndex = i;
         break;
       }
@@ -875,39 +895,6 @@ export class ChatGateway implements OnGatewayInit {
     return Boolean(block || report);
   }
 
-  private async sweepWaitingQueue() {
-    if (!this.redis.getIsConnected()) return;
-    try {
-      const qLen = await this.redis.getWaitingQueueLength();
-      if (qLen >= 2) {
-        const userA = await this.redis.popWaitingUser();
-        const userB = await this.redis.popWaitingUser();
-        if (userA && userB) {
-          const sockA = this.server.sockets.sockets.get(userA.socketId);
-          const sockB = this.server.sockets.sockets.get(userB.socketId);
-          const areIneligible = await this.areUsersIneligible(userA.userId, userB.userId);
-          if (
-            sockA &&
-            sockA.connected &&
-            sockB &&
-            sockB.connected &&
-            userA.userId !== userB.userId &&
-            !areIneligible
-          ) {
-            await this.createAndEmitMatch(sockA, userA.userId, userA.preferences, sockB, userB.userId, userB.preferences);
-          } else {
-            if (sockA && sockA.connected) await this.redis.pushWaitingUser(userA);
-            if (sockB && sockB.connected) await this.redis.pushWaitingUser(userB);
-          }
-        } else if (userA) {
-          await this.redis.pushWaitingUser(userA);
-        }
-      }
-    } catch (err) {
-      console.warn('[Matchmaking] Queue sweep error:', err);
-    }
-  }
-
   // ==========================================
   // FEATURE 1 — SKIP / NEXT STRANGER
   // ==========================================
@@ -917,9 +904,14 @@ export class ChatGateway implements OnGatewayInit {
     @ConnectedSocket() socket: Socket,
     @MessageBody() preferences?: MatchPreferences,
   ) {
+    return this.runMatchmakingOperation(() => this.skipAndFindStranger(socket, preferences));
+  }
+
+  private async skipAndFindStranger(socket: Socket, preferences?: MatchPreferences) {
     const isAllowed = await this.redis.checkRateLimit(socket.id, 'skip', 3, 10);
     if (!isAllowed) {
       socket.emit('rate_limit_exceeded', {
+        action: 'matchmaking',
         message: "You're skipping too fast. Please wait a few seconds.",
       });
       return;
@@ -943,7 +935,7 @@ export class ChatGateway implements OnGatewayInit {
         }
       }
     }
-    await this.findStranger(socket, cleanPref!);
+    await this.findStrangerInQueue(socket, cleanPref!, true);
   }
 
   // ==========================================
@@ -974,6 +966,16 @@ export class ChatGateway implements OnGatewayInit {
     await this.handleTypingStop(socket);
   }
 
+  private async getPendingMediaAttachment(envelope: BackendE2EEMediaV2Envelope, chatId: string, senderId: string) {
+    const attachment = await this.prisma.mediaAttachment.findUnique({ where: { id: envelope.mediaId } });
+    if (!attachment || attachment.messageId || attachment.chatId !== chatId || attachment.senderId !== senderId ||
+        attachment.storageKey !== envelope.storageKey || attachment.mediaType !== envelope.type ||
+        attachment.mimeType !== envelope.mime || attachment.fileSize !== envelope.fileSize || attachment.iv !== envelope.iv) {
+      return null;
+    }
+    return { id: attachment.id, AND: { messageId: null } };
+  }
+
   // ==========================================
   // FEATURE 4 — MESSAGING & DELIVERY & SEEN
   // ==========================================
@@ -988,11 +990,13 @@ export class ChatGateway implements OnGatewayInit {
       socket.emit('rate_limit_exceeded', {
         message: "You're sending messages too quickly. Slow down!",
       });
-      return;
+      return { ok: false, message: 'You are sending messages too quickly. Please wait a moment.' };
     }
 
     const { roomId, userId, chatId } = await this.getSocketContext(socket);
-    if (!roomId || !userId || !chatId) return;
+    if (!roomId || !userId || !chatId || (data?.chatId && data.chatId !== chatId)) {
+      return { ok: false, message: 'This chat has ended.' };
+    }
 
     const chatRecord = await this.prisma.chat.findUnique({
       where: { id: chatId },
@@ -1005,7 +1009,7 @@ export class ChatGateway implements OnGatewayInit {
           message: 'Chat has ended',
         });
       }
-      return;
+      return { ok: false, message: 'This chat has ended.' };
     }
 
     let content: string | null = null;
@@ -1060,7 +1064,7 @@ export class ChatGateway implements OnGatewayInit {
           clientId: data.clientId,
           message: 'Invalid E2EE message envelope',
         });
-        return;
+        return { ok: false, message: 'The message format is invalid.' };
       }
     } else if (data?.text?.trim()) {
       // Legacy plaintext path during transition
@@ -1070,6 +1074,14 @@ export class ChatGateway implements OnGatewayInit {
     }
 
     const replyToId = data.replyToId || null;
+    const attachment = isValidE2EEMediaV2Envelope(validEnvelope)
+      ? await this.getPendingMediaAttachment(validEnvelope, chatId, userId)
+      : undefined;
+    if (attachment === null) {
+      const message = 'Invalid or unauthorized media attachment';
+      socket.emit('message_error', { clientId: data.clientId, message });
+      return { ok: false, message };
+    }
 
     const message = await this.prisma.message.create({
       data: {
@@ -1079,6 +1091,7 @@ export class ChatGateway implements OnGatewayInit {
         replyToId,
         status: 'delivered',
         deliveredAt: new Date(),
+        ...(attachment ? { mediaAttachment: { connect: attachment } } : {}),
       },
       include: {
         replyTo: true,
@@ -1095,7 +1108,7 @@ export class ChatGateway implements OnGatewayInit {
     });
 
     // Determine replyTo structure without creating server-side plaintext reply previews for E2EE
-    let replyToPayload: { id: string; content?: string; text?: string; type?: string } | null = null;
+    let replyToPayload: { id: string; senderId?: string; content?: string; text?: string; type?: string } | null = null;
     if (message.replyTo) {
       const isReplyAudio = message.replyTo.content.startsWith('audio:');
       const isReplyImage = message.replyTo.content.startsWith('image:');
@@ -1112,6 +1125,7 @@ export class ChatGateway implements OnGatewayInit {
       } else if (replyTextEnv) {
         replyToPayload = {
           id: message.replyTo.id,
+          senderId: message.replyTo.senderId,
           content: message.replyTo.content, // Opaque encrypted envelope string
           type: 'text',
         };
@@ -1131,10 +1145,11 @@ export class ChatGateway implements OnGatewayInit {
 
       // E2EE path: Emit envelope, forwarding caption text if present for media messages
       socket.to(roomId).emit('receive_message', {
+        chatId,
         id: message.id,
         clientId: data.clientId,
         envelope: validEnvelope,
-        text: data.text?.trim() || undefined,
+        ...(isMedia && data.text?.trim() ? { text: data.text.trim() } : {}),
         senderId: userId,
         timestamp: message.createdAt.getTime(),
         type: messageType,
@@ -1144,6 +1159,7 @@ export class ChatGateway implements OnGatewayInit {
     } else {
       // Legacy plaintext path
       socket.to(roomId).emit('receive_message', {
+        chatId,
         id: message.id,
         clientId: data.clientId,
         text: message.content,
@@ -1160,6 +1176,7 @@ export class ChatGateway implements OnGatewayInit {
       id: message.id,
       clientId: data.clientId,
     });
+    return { ok: true };
   }
 
   @SubscribeMessage('send_voice_message')
@@ -1676,9 +1693,10 @@ export class ChatGateway implements OnGatewayInit {
   @SubscribeMessage('open_friend_room')
   async openFriendRoom(
     @ConnectedSocket() socket: Socket,
-    @MessageBody() data: { userId: string; friendId: string },
+    @MessageBody() data: { friendId: string },
   ) {
-    const { userId, friendId } = data;
+    const userId = await this.getUserId(socket);
+    const friendId = data?.friendId;
     if (!userId || !friendId) return;
 
     const friendship = await this.prisma.friendship.findFirst({
@@ -1708,7 +1726,10 @@ export class ChatGateway implements OnGatewayInit {
       friendSocket.join(roomId);
     }
 
-    let chat = await this.prisma.chat.findFirst({
+    let chat = friendship.chatId
+      ? await this.prisma.chat.findUnique({ where: { id: friendship.chatId } })
+      : null;
+    chat ??= await this.prisma.chat.findFirst({
       where: {
         OR: [
           { userAId: userId, userBId: friendId },
@@ -1742,19 +1763,25 @@ export class ChatGateway implements OnGatewayInit {
       messages,
     });
 
-    if (this.redis.getIsConnected()) {
-      await this.redis.setSocketMapping(socket.id, { userId, roomId, chatId: chat.id });
-      if (friendSocket) {
-        await this.redis.setSocketMapping(friendSocket.id, { userId: friendId, roomId, chatId: chat.id });
-      }
-    } else {
-      this.inMemoryUserRooms.set(socket.id, roomId);
-      this.inMemorySocketChats.set(socket.id, chat.id);
-      if (friendSocket) {
-        this.inMemoryUserRooms.set(friendSocket.id, roomId);
-        this.inMemorySocketChats.set(friendSocket.id, chat.id);
-      }
-    }
+  }
+
+  private async getFriendMessageContext(socket: Socket, roomId: string) {
+    const senderId = await this.getUserId(socket);
+    if (!senderId || typeof roomId !== 'string' || !roomId.startsWith('friend-') || !socket.rooms.has(roomId)) return null;
+
+    const pair = roomId.slice('friend-'.length);
+    const friendId = pair.startsWith(`${senderId}-`)
+      ? pair.slice(senderId.length + 1)
+      : pair.endsWith(`-${senderId}`) ? pair.slice(0, -senderId.length - 1) : null;
+    if (!friendId) return null;
+
+    const [userAId, userBId] = [senderId, friendId].sort();
+    const friendship = await this.prisma.friendship.findFirst({
+      where: { OR: [{ userAId, userBId }, { userAId: userBId, userBId: userAId }] },
+      select: { chatId: true },
+    });
+    if (!friendship?.chatId) return null;
+    return { senderId, chatId: friendship.chatId };
   }
 
   @SubscribeMessage('send_friend_message')
@@ -1762,13 +1789,12 @@ export class ChatGateway implements OnGatewayInit {
     @ConnectedSocket() socket: Socket,
     @MessageBody() data: SendFriendMessageDto,
   ) {
-    const { roomId, replyToId } = data;
-    if (!roomId) return;
-
-    // Preserve authenticated identity: prefer authenticated socket context, fallback to data.senderId
-    const socketContext = await this.getSocketContext(socket);
-    const authenticatedSenderId = socketContext.userId || data.senderId;
-    if (!authenticatedSenderId) return;
+    const { roomId, replyToId } = data ?? {};
+    const context = await this.getFriendMessageContext(socket, roomId);
+    if (!context || (data.chatId && data.chatId !== context.chatId)) {
+      return { ok: false, message: 'This private chat is unavailable. Reopen it and try again.' };
+    }
+    const { senderId: authenticatedSenderId, chatId } = context;
 
     let content: string | null = null;
     let isE2EE = false;
@@ -1821,7 +1847,7 @@ export class ChatGateway implements OnGatewayInit {
         socket.emit('friend_message_error', {
           message: 'Invalid E2EE message envelope',
         });
-        return;
+        return { ok: false, message: 'The message format is invalid.' };
       }
     } else if (data?.text?.trim()) {
       // Legacy plaintext path during transition
@@ -1830,22 +1856,14 @@ export class ChatGateway implements OnGatewayInit {
       return;
     }
 
-    let chatId = socketContext.chatId;
-    if (!chatId && roomId.startsWith('friend-')) {
-      const parts = roomId.replace('friend-', '').split('-');
-      if (parts.length === 2) {
-        const chat = await this.prisma.chat.findFirst({
-          where: {
-            OR: [
-              { userAId: parts[0], userBId: parts[1] },
-              { userAId: parts[1], userBId: parts[0] },
-            ],
-          },
-        });
-        if (chat) chatId = chat.id;
-      }
+    const attachment = isValidE2EEMediaV2Envelope(validEnvelope)
+      ? await this.getPendingMediaAttachment(validEnvelope, chatId, authenticatedSenderId)
+      : undefined;
+    if (attachment === null) {
+      const message = 'Invalid or unauthorized media attachment';
+      socket.emit('friend_message_error', { clientId: data.clientId, message });
+      return { ok: false, message };
     }
-    if (!chatId) return;
 
     const message = await this.prisma.message.create({
       data: {
@@ -1854,12 +1872,13 @@ export class ChatGateway implements OnGatewayInit {
         senderId: authenticatedSenderId,
         replyToId: replyToId || null,
         status: 'sent',
+        ...(attachment ? { mediaAttachment: { connect: attachment } } : {}),
       },
       include: { replyTo: true },
     });
 
     // Determine replyTo structure without creating server-side plaintext reply previews for E2EE
-    let replyToPayload: { id: string; content?: string; text?: string; type?: string } | null = null;
+    let replyToPayload: { id: string; senderId?: string; content?: string; text?: string; type?: string } | null = null;
     if (message.replyTo) {
       const isReplyAudio = message.replyTo.content.startsWith('audio:');
       const isReplyImage = message.replyTo.content.startsWith('image:');
@@ -1876,6 +1895,7 @@ export class ChatGateway implements OnGatewayInit {
       } else if (replyTextEnv) {
         replyToPayload = {
           id: message.replyTo.id,
+          senderId: message.replyTo.senderId,
           content: message.replyTo.content, // Opaque encrypted envelope string
           type: 'text',
         };
@@ -1894,10 +1914,11 @@ export class ChatGateway implements OnGatewayInit {
 
       // E2EE path: Emit envelope, forwarding caption text if present for media messages
       this.server.to(roomId).emit('receive_friend_message', {
+        roomId,
         id: message.id,
         clientId: data.clientId,
         envelope: validEnvelope,
-        text: data.text?.trim() || undefined,
+        ...(isMedia && data.text?.trim() ? { text: data.text.trim() } : {}),
         senderId: authenticatedSenderId,
         timestamp: message.createdAt.getTime(),
         type: messageType,
@@ -1907,6 +1928,7 @@ export class ChatGateway implements OnGatewayInit {
     } else {
       // Legacy plaintext path
       this.server.to(roomId).emit('receive_friend_message', {
+        roomId,
         id: message.id,
         clientId: data.clientId,
         text: message.content,
@@ -1960,6 +1982,7 @@ export class ChatGateway implements OnGatewayInit {
     } catch (e) {
       console.warn('Could not create message notification:', e);
     }
+    return { ok: true };
   }
 
   @SubscribeMessage('send_friend_voice_message')
@@ -1978,26 +2001,8 @@ export class ChatGateway implements OnGatewayInit {
       return;
     }
 
-    let senderId = data.senderId;
-    let { userId: contextUserId, chatId } = await this.getSocketContext(socket);
-    if (!senderId) {
-      senderId = contextUserId || (await this.getUserId(socket)) || undefined;
-    }
-    if (!chatId && roomId.startsWith('friend-')) {
-      const parts = roomId.replace('friend-', '').split('-');
-      if (parts.length === 2) {
-        const chat = await this.prisma.chat.findFirst({
-          where: {
-            OR: [
-              { userAId: parts[0], userBId: parts[1] },
-              { userAId: parts[1], userBId: parts[0] },
-            ],
-          },
-        });
-        if (chat) chatId = chat.id;
-      }
-    }
-    if (!senderId || !chatId) {
+    const context = await this.getFriendMessageContext(socket, roomId);
+    if (!context) {
       if (data?.clientId) {
         socket.emit('friend_voice_error', {
           clientId: data.clientId,
@@ -2007,6 +2012,7 @@ export class ChatGateway implements OnGatewayInit {
       return;
     }
 
+    const { senderId, chatId } = context;
     const content = `audio:${audioData}`;
     const message = await this.prisma.message.create({
       data: { content, chatId, senderId, replyToId: replyToId || null, status: 'sent' },
@@ -2023,6 +2029,7 @@ export class ChatGateway implements OnGatewayInit {
     });
 
     this.server.to(roomId).emit('receive_friend_message', {
+      roomId,
       id: message.id,
       clientId: data.clientId,
       text: 'Voice message',
@@ -2061,25 +2068,9 @@ export class ChatGateway implements OnGatewayInit {
       return;
     }
 
-    let { userId: senderId, chatId } = await this.getSocketContext(socket);
-    if (!senderId) {
-      senderId = (await this.getUserId(socket)) || undefined;
-    }
-    if (!chatId && roomId.startsWith('friend-')) {
-      const parts = roomId.replace('friend-', '').split('-');
-      if (parts.length === 2) {
-        const chat = await this.prisma.chat.findFirst({
-          where: {
-            OR: [
-              { userAId: parts[0], userBId: parts[1] },
-              { userAId: parts[1], userBId: parts[0] },
-            ],
-          },
-        });
-        if (chat) chatId = chat.id;
-      }
-    }
-    if (!senderId || !chatId) return;
+    const context = await this.getFriendMessageContext(socket, roomId);
+    if (!context) return;
+    const { senderId, chatId } = context;
 
     const content = `image:${imageData}`;
     const message = await this.prisma.message.create({
@@ -2087,6 +2078,7 @@ export class ChatGateway implements OnGatewayInit {
     });
 
     this.server.to(roomId).emit('receive_friend_message', {
+      roomId,
       id: message.id,
       text: text || 'Photo message',
       senderId,
@@ -2094,11 +2086,6 @@ export class ChatGateway implements OnGatewayInit {
       type: 'image',
       imageUrl: imageData,
     });
-  }
-
-  @SubscribeMessage('end_chat')
-  async endChatHandler(@ConnectedSocket() socket: Socket) {
-    await this.leaveChat(socket, 'ended');
   }
 
   @SubscribeMessage('next_stranger')
@@ -2247,9 +2234,10 @@ export class ChatGateway implements OnGatewayInit {
       return;
     }
 
-    const validation = await this.validateVideoSignalingContext(socket, data?.roomId, data?.callId);
+    const { roomId, callId } = data;
+    const validation = await this.validateVideoSignalingContext(socket, roomId, callId);
     if (!validation.isValid) {
-      socket.emit('video_call_error', { message: validation.errorReason || 'Invalid active chat room or call session.' });
+      socket.emit('video_call_error', { roomId, callId, message: validation.errorReason || 'Invalid active chat room or call session.' });
       return;
     }
 
@@ -2258,7 +2246,7 @@ export class ChatGateway implements OnGatewayInit {
       // 1. Check if caller is already in an active connected video call
       const callerActiveCall = this.getActiveCallForUser(senderId);
       if (callerActiveCall && callerActiveCall.status === 'connected' && callerActiveCall.callId !== data.callId) {
-        socket.emit('video_call_error', { message: 'You are already in an active video call.' });
+        socket.emit('video_call_error', { roomId, callId, message: 'You are already in an active video call.' });
         return;
       }
 
@@ -2281,7 +2269,7 @@ export class ChatGateway implements OnGatewayInit {
       }
 
       if (!isTargetOnline) {
-        socket.emit('video_call_error', { message: 'Friend is currently offline.' });
+        socket.emit('video_call_error', { roomId, callId, message: 'Friend is currently offline.' });
         return;
       }
 
@@ -2475,16 +2463,28 @@ export class ChatGateway implements OnGatewayInit {
 
   @SubscribeMessage('end_chat')
   async handleEndChat(@ConnectedSocket() socket: Socket) {
-    await this.leaveChat(socket, 'ended');
+    await this.runMatchmakingOperation(async () => {
+      this.inMemoryWaitingUsers = this.inMemoryWaitingUsers.filter((entry) => entry.socket.id !== socket.id);
+      if (this.redis.getIsConnected()) {
+        await this.redis.removeWaitingUserBySocketId(socket.id);
+        await this.redis.setPresence(socket.id, 'online');
+      }
+      await this.leaveChat(socket, 'ended');
+    });
+    return { ok: true };
   }
 
   // ==========================================
   // DISCONNECT & LEAVE HELPERS
   // ==========================================
 
-  private async leaveChat(socket: Socket, reason: 'skipped' | 'blocked' | 'ended' = 'ended') {
-    const { roomId, chatId } = await this.getSocketContext(socket);
-    if (!roomId) return;
+  private async leaveChat(
+    socket: Socket,
+    reason: 'skipped' | 'blocked' | 'ended' = 'ended',
+    previousContext?: { roomId: string; chatId?: string; userId?: string },
+  ) {
+    const { roomId, chatId, userId } = previousContext ?? await this.getSocketContext(socket);
+    if (!roomId || roomId.startsWith('friend-')) return;
 
     // Immediately stop and clear active video call on leave ONLY if one was actually active
     const activeCall = this.getActiveCallForRoom(roomId);
@@ -2502,7 +2502,13 @@ export class ChatGateway implements OnGatewayInit {
     if (this.redis.getIsConnected() && typeof this.redis.getMatchState === 'function') {
       const matchState = await this.redis.getMatchState(roomId);
       if (matchState) {
-        peerSocketId = matchState.userASocketId === socket.id ? matchState.userBSocketId : matchState.userASocketId;
+        const peerUserId = matchState.userAId === userId || matchState.userASocketId === socket.id
+          ? matchState.userBId
+          : matchState.userAId;
+        const peerSockets = this.inMemoryUserSockets.get(peerUserId);
+        peerSocketId = peerSockets && [...peerSockets].find((socketId) =>
+          this.inMemoryUserRooms.get(socketId) === roomId) || null;
+        peerSocketId ??= peerUserId === matchState.userAId ? matchState.userASocketId : matchState.userBSocketId;
       }
     }
     if (!peerSocketId) {
@@ -2547,20 +2553,21 @@ export class ChatGateway implements OnGatewayInit {
 
     socket.leave(roomId);
 
+    this.inMemoryUserRooms.delete(socket.id);
+    this.inMemorySocketChats.delete(socket.id);
+    if (peerSocketId && peerSocketId !== socket.id) {
+      this.inMemoryUserRooms.delete(peerSocketId);
+      this.inMemorySocketChats.delete(peerSocketId);
+    }
     if (this.redis.getIsConnected()) {
       await this.redis.removeMatchState(roomId);
-      await this.redis.setPresence(socket.id, 'online');
-      await this.redis.setSocketMapping(socket.id, { roomId: undefined, chatId: undefined });
+      if (socket.connected !== false) {
+        await this.redis.setPresence(socket.id, 'online');
+        await this.redis.setSocketMapping(socket.id, { roomId: undefined, chatId: undefined });
+      }
       if (peerSocketId && peerSocketId !== socket.id) {
         await this.redis.setPresence(peerSocketId, 'online');
         await this.redis.setSocketMapping(peerSocketId, { roomId: undefined, chatId: undefined });
-      }
-    } else {
-      this.inMemoryUserRooms.delete(socket.id);
-      this.inMemorySocketChats.delete(socket.id);
-      if (peerSocketId && peerSocketId !== socket.id) {
-        this.inMemoryUserRooms.delete(peerSocketId);
-        this.inMemorySocketChats.delete(peerSocketId);
       }
     }
 
@@ -2572,7 +2579,7 @@ export class ChatGateway implements OnGatewayInit {
     }
 
     // Clean up authoritative active match locks for both participants
-    const currentUserId = (await this.getSocketContext(socket)).userId || (await this.getUserId(socket));
+    const currentUserId = userId || (await this.getUserId(socket));
     if (currentUserId) {
       await this.removeUserActiveSession(currentUserId);
     }
@@ -2642,9 +2649,9 @@ export class ChatGateway implements OnGatewayInit {
         (wu) => wu.socket.id !== socket.id,
       );
       this.inMemoryUserPreferences.delete(socket.id);
-      this.inMemorySocketChats.delete(socket.id);
-      this.inMemoryUserRooms.delete(socket.id);
     }
+    this.inMemorySocketChats.delete(socket.id);
+    this.inMemoryUserRooms.delete(socket.id);
 
     await this.recordUserDisconnect(socket);
 
@@ -2653,6 +2660,14 @@ export class ChatGateway implements OnGatewayInit {
       const remainingSockets = userId ? (this.inMemoryUserSockets.get(userId)?.size || 0) : 0;
       if (remainingSockets > 0) {
         // User still has another socket/tab open, do NOT end session or notify stranger
+        return;
+      }
+
+      if (this.server.sockets.adapter && !this.server.sockets.adapter.rooms.get(roomId)?.size) {
+        await this.runMatchmakingOperation(async () => {
+          if (this.server.sockets.adapter.rooms.get(roomId)?.size) return;
+          await this.leaveChat(socket, 'ended', { roomId, chatId, userId: userId || undefined });
+        });
         return;
       }
 
@@ -2666,8 +2681,11 @@ export class ChatGateway implements OnGatewayInit {
           const currentSockets = this.inMemoryUserSockets.get(userId)?.size || 0;
           if (currentSockets === 0) {
             console.log(`[Grace Timer Expired] User ${userId} did not reconnect within grace period. Ending session in room ${roomId}.`);
-            this.server.to(roomId).emit('stranger_offline', { roomId });
-            await this.leaveChat(socket, 'ended');
+            await this.runMatchmakingOperation(async () => {
+              if (this.inMemoryUserSockets.get(userId)?.size) return;
+              this.server.to(roomId).emit('stranger_offline', { roomId });
+              await this.leaveChat(socket, 'ended', { roomId, chatId, userId });
+            }).catch((error) => console.warn('[Matchmaking] Could not close disconnected chat:', error));
           }
         }, 15000);
 
@@ -2675,7 +2693,7 @@ export class ChatGateway implements OnGatewayInit {
       } else {
         // Unauthenticated socket or no userId, immediate end
         socket.to(roomId).emit('stranger_offline', { roomId });
-        await this.leaveChat(socket, 'ended');
+        await this.leaveChat(socket, 'ended', { roomId, chatId });
       }
     }
   }
@@ -2707,6 +2725,7 @@ export class ChatGateway implements OnGatewayInit {
         content?: string;
         text?: string;
         sender: string;
+        senderId?: string;
         type: string;
       } | null = null;
 
@@ -2729,6 +2748,7 @@ export class ChatGateway implements OnGatewayInit {
             id: item.replyTo.id,
             content: item.replyTo.content,
             sender: item.replyTo.senderId === currentUserId ? 'me' : 'stranger',
+            senderId: item.replyTo.senderId,
             type: 'text',
           };
         } else {

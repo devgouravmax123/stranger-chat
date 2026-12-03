@@ -1,15 +1,12 @@
-const rawBackendUrl: string =
-  process.env.NEXT_PUBLIC_API_URL ||
-  process.env.NEXT_PUBLIC_BACKEND_URL ||
-  "http://localhost:3001";
-
-const BACKEND_URL: string = rawBackendUrl.trim().replace(/\/+$/, "");
+import { BACKEND_URL } from "./api-config";
 
 import type {
   E2EEMediaType,
+  E2EEMediaEnvelope,
   E2EEMediaV2Envelope,
 } from "./crypto";
 import {
+  arrayBufferToBase64,
   encryptMediaBlobToBinary,
   decryptMediaRawBytes,
 } from "./crypto";
@@ -49,21 +46,21 @@ function getActiveAuth(overrideToken?: string): { token: string | null; userId: 
 }
 
 /**
- * Uploads an encrypted media blob (images) directly to Backblaze B2:
+ * Prepares an encrypted photo or voice note for sending.
  * 1. Encrypts blob locally with AES-256-GCM + Media AAD to binary ArrayBuffer.
  * 2. Authenticates with NestJS backend via session token and requests presigned PUT URL.
  * 3. Uploads raw encrypted binary directly to B2 via HTTP PUT.
  * 4. Verifies PUT 200 OK.
- * 5. Returns the complete E2EEMediaV2Envelope.
+ * 5. Returns a reference envelope, or an inline encrypted envelope for local development.
  */
-export async function uploadEncryptedMediaToB2(
+export async function prepareEncryptedMedia(
   blob: Blob,
   chatId: string,
   senderId: string,
   peerPublicKey: string,
   type: E2EEMediaType,
   authToken?: string
-): Promise<{ envelope: E2EEMediaV2Envelope }> {
+): Promise<{ envelope: E2EEMediaV2Envelope | E2EEMediaEnvelope }> {
   // 1. Resolve session token
   const auth = getActiveAuth(authToken);
   if (!auth.token) {
@@ -82,6 +79,7 @@ export async function uploadEncryptedMediaToB2(
   // 3. Request presigned upload URL from backend
   const presignRes = await fetch(`${BACKEND_URL}/media/presigned-upload`, {
     method: "POST",
+    signal: AbortSignal.timeout(15000),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${auth.token}`,
@@ -96,10 +94,23 @@ export async function uploadEncryptedMediaToB2(
   });
 
   if (!presignRes.ok) {
-    const errorBody = await presignRes.text().catch(() => "");
-    throw new Error(
-      `[MediaUploader] Presigned upload request failed (${presignRes.status}): ${errorBody}`
-    );
+    if (presignRes.status === 503) {
+      const response = await presignRes.json().catch(() => null);
+      if (response?.code === "MEDIA_STORAGE_NOT_CONFIGURED") {
+        return {
+          envelope: {
+            e2ee: true,
+            v: 1,
+            type,
+            mime: encrypted.mime,
+            iv: encrypted.iv,
+            ct: arrayBufferToBase64(encrypted.rawEncryptedBytes),
+          },
+        };
+      }
+      throw new Error("Media storage is unavailable.");
+    }
+    throw new Error("Chirp could not prepare the upload. Please try again.");
   }
 
   const presignData: PresignedUploadResponse = await presignRes.json();
@@ -110,6 +121,7 @@ export async function uploadEncryptedMediaToB2(
   // 4. PUT raw encrypted binary directly to B2
   const putRes = await fetch(presignData.uploadUrl, {
     method: "PUT",
+    signal: AbortSignal.timeout(30000),
     headers: {
       "Content-Type": encrypted.mime,
     },
@@ -117,9 +129,7 @@ export async function uploadEncryptedMediaToB2(
   });
 
   if (!putRes.ok) {
-    throw new Error(
-      `[MediaUploader] Direct B2 upload failed with HTTP status ${putRes.status}.`
-    );
+    throw new Error("The media upload failed. Please try again.");
   }
 
   // 5. Construct and return verified v2 envelope
@@ -162,6 +172,7 @@ export async function downloadAndDecryptMediaFromB2(
     `${BACKEND_URL}/media/presigned-download/${encodeURIComponent(envelope.mediaId)}`,
     {
       method: "GET",
+      signal: AbortSignal.timeout(15000),
       headers: {
         Authorization: `Bearer ${auth.token}`,
       },
@@ -181,7 +192,7 @@ export async function downloadAndDecryptMediaFromB2(
   }
 
   // 3. Download encrypted binary from B2
-  const getRes = await fetch(presignData.downloadUrl);
+  const getRes = await fetch(presignData.downloadUrl, { signal: AbortSignal.timeout(30000) });
   if (!getRes.ok) {
     throw new Error(
       `[MediaUploader] Direct B2 download failed with HTTP status ${getRes.status}.`

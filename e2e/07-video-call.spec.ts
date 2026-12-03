@@ -58,6 +58,11 @@ test.describe('I. WebRTC Video Call Flow', () => {
     // 4. Verify VideoCallOverlay appears on both sides
     const endCallBtnA = pageA.locator('button[aria-label="End video call"]');
     await expect(endCallBtnA).toBeVisible({ timeout: 15000 });
+    for (const page of [pageA, pageB]) {
+      await expect.poll(() => page.locator('video').first().evaluate((video: HTMLVideoElement) =>
+        video.srcObject instanceof MediaStream && video.srcObject.getVideoTracks().some((track) => track.readyState === 'live')
+      )).toBe(true);
+    }
 
     // 5. End Call: User A clicks "End Call"
     await endCallBtnA.click();

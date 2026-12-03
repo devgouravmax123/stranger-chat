@@ -207,6 +207,7 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
         findUnique: vi.fn(),
       },
       friendship: {
+        findFirst: vi.fn(),
         findMany: vi.fn().mockResolvedValue([]),
       },
       mediaAttachment: {
@@ -261,6 +262,7 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
     return {
       id,
       handshake: { auth: {} },
+      rooms: new Set<string>(),
       leave: vi.fn(),
       to: vi.fn().mockReturnValue({ emit: vi.fn() }),
       emit: vi.fn(),
@@ -329,6 +331,7 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
       // Assert broadcast: emits envelope property, NO text property
       const roomBroadcastMock = socket.to(roomId).emit;
       expect(roomBroadcastMock).toHaveBeenCalledWith('receive_message', {
+        chatId,
         id: 'msg-uuid-1',
         clientId: 'client-1',
         envelope: validEnvelope,
@@ -368,7 +371,9 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
       const receiverId = 'u2';
       const chatId = 'chat-friend-1';
 
-      mockRedis.getSocketMapping.mockResolvedValue({ roomId, userId: senderId, chatId });
+      socket.rooms.add(roomId);
+      gateway['inMemorySocketUsers'].set(socket.id, senderId);
+      mockPrisma.friendship.findFirst.mockResolvedValue({ chatId });
       mockPrisma.chat.findUnique.mockResolvedValue({ userAId: senderId, userBId: receiverId });
       mockPrisma.user.findUnique.mockResolvedValue({ username: 'Alice' });
 
@@ -405,6 +410,7 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
       // Assert friend broadcast contains envelope, clientId, and NO text property
       const serverToMock = (gateway.server.to as any)(roomId).emit;
       expect(serverToMock).toHaveBeenCalledWith('receive_friend_message', {
+        roomId,
         id: 'friend-msg-1',
         clientId: 'client-friend-123',
         envelope: validEnvelope,
@@ -491,6 +497,7 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
         id: 'e2ee-reply-target',
         content: JSON.stringify(validEnvelope),
         sender: 'stranger',
+        senderId: 'user-bob',
         type: 'text',
       });
       expect((formatted[1].replyTo as any).text).toBeUndefined();
@@ -673,12 +680,14 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
 
       it('N. Friend encrypted image accepted and persisted', async () => {
         const socket = createMockSocket('sock-friend-img');
-        const roomId = 'room-friend-img';
+        const roomId = 'friend-user-alice-user-bob';
         const senderId = 'user-alice';
         const receiverId = 'user-bob';
         const chatId = 'chat-friend-img';
 
-        mockRedis.getSocketMapping.mockResolvedValue({ roomId, userId: senderId, chatId });
+        socket.rooms.add(roomId);
+        gateway['inMemorySocketUsers'].set(socket.id, senderId);
+        mockPrisma.friendship.findFirst.mockResolvedValue({ chatId });
 
         mockPrisma.chat.findUnique.mockResolvedValue({
           id: chatId,
@@ -744,12 +753,14 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
 
       it('O. Friend encrypted audio accepted and broadcast', async () => {
         const socket = createMockSocket('sock-friend-audio');
-        const roomId = 'room-friend-audio';
+        const roomId = 'friend-user-alice-user-bob';
         const senderId = 'user-alice';
         const receiverId = 'user-bob';
         const chatId = 'chat-friend-audio';
 
-        mockRedis.getSocketMapping.mockResolvedValue({ roomId, userId: senderId, chatId });
+        socket.rooms.add(roomId);
+        gateway['inMemorySocketUsers'].set(socket.id, senderId);
+        mockPrisma.friendship.findFirst.mockResolvedValue({ chatId });
 
         mockPrisma.chat.findUnique.mockResolvedValue({
           id: chatId,
@@ -1202,8 +1213,11 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
         senderId: userId,
         storageKey,
         messageId: null,
+        mediaType: 'image',
+        mimeType: 'image/jpeg',
+        fileSize: 1024,
+        iv: 'MDEyMzQ1Njc4OWFi',
       });
-      mockPrisma.mediaAttachment.update = vi.fn().mockResolvedValue({});
 
       mockPrisma.message.create.mockResolvedValue({
         id: 'msg-b2-1',
@@ -1242,10 +1256,11 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
       expect(mockPrisma.mediaAttachment.findUnique).toHaveBeenCalledWith({
         where: { id: mediaId },
       });
-      expect(mockPrisma.mediaAttachment.update).toHaveBeenCalledWith({
-        where: { id: mediaId },
-        data: { messageId: 'msg-b2-1' },
-      });
+      expect(mockPrisma.message.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({
+          mediaAttachment: { connect: { id: mediaId, AND: { messageId: null } } },
+        }),
+      }));
       expect(socket.emit).toHaveBeenCalledWith(
         'message_sent',
         expect.objectContaining({ id: 'msg-b2-1', clientId: 'client-b2-1' })
@@ -1300,7 +1315,9 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
       const mediaId = 'friend-media-uuid-1';
       const storageKey = 'media/friend-chat-123/friend-media-uuid-1.bin';
 
-      vi.spyOn(gateway as any, 'getSocketContext').mockResolvedValue({ roomId, userId, chatId });
+      socket.rooms.add(roomId);
+      gateway['inMemorySocketUsers'].set(socket.id, userId);
+      mockPrisma.friendship.findFirst.mockResolvedValue({ chatId });
 
       mockPrisma.mediaAttachment.findUnique = vi.fn().mockResolvedValue({
         id: mediaId,
@@ -1308,8 +1325,11 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
         senderId: userId,
         storageKey,
         messageId: null,
+        mediaType: 'audio',
+        mimeType: 'audio/webm',
+        fileSize: 2048,
+        iv: 'MDEyMzQ1Njc4OWFi',
       });
-      mockPrisma.mediaAttachment.update = vi.fn().mockResolvedValue({});
 
       mockPrisma.message.create.mockResolvedValue({
         id: 'friend-msg-1',
@@ -1349,10 +1369,11 @@ describe('ChatGateway - Phase 3 Step 2 Backend E2EE Transport & Storage', () => 
       expect(mockPrisma.mediaAttachment.findUnique).toHaveBeenCalledWith({
         where: { id: mediaId },
       });
-      expect(mockPrisma.mediaAttachment.update).toHaveBeenCalledWith({
-        where: { id: mediaId },
-        data: { messageId: 'friend-msg-1' },
-      });
+      expect(mockPrisma.message.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({
+          mediaAttachment: { connect: { id: mediaId, AND: { messageId: null } } },
+        }),
+      }));
     });
   });
 

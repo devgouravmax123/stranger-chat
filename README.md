@@ -473,6 +473,9 @@ erDiagram
 - **PostgreSQL Database:** Local instance or free [Neon](https://neon.tech) cloud database.
 - **Redis Instance:** Local instance or [Upstash](https://upstash.com) Redis.
 - **Backblaze B2 Account (Optional for local media testing):** S3-compatible Application Key & Bucket.
+  In native development, Chirp can send encrypted photos and voice notes through
+  Socket.IO when B2 is unconfigured. Docker Compose runs the backend in production
+  mode and uses B2 for media attachments.
 - **Google Gemini API Key (Optional for AI features):** [Google AI Studio](https://aistudio.google.com/).
 
 ---
@@ -563,6 +566,7 @@ npm run dev
 | `B2_ACCESS_KEY_ID` | Optional | `your-b2-access-key-id` | Backblaze B2 Application Key ID |
 | `B2_SECRET_ACCESS_KEY` | Optional | `your-b2-secret-access-key` | Backblaze B2 Application Secret Key |
 | `B2_BUCKET_NAME` | Optional | `your-b2-bucket-name` | Backblaze B2 target bucket name |
+| `HTTP_RATE_LIMIT_PER_MINUTE` | Optional | `120` | HTTP requests per minute per client IP |
 
 ### Frontend Configuration (`.env.local` / Build Arguments)
 | Variable | Scope | Default | Description |
@@ -630,6 +634,12 @@ npm run test:e2e
 # From project root
 npx playwright test
 ```
+
+Set `CHIRP_TEST_BASE_URL` to test a frontend on a different local port. To run
+the encrypted media round-trip test without a cloud bucket, configure the test
+backend's `B2_ENDPOINT` with a local URL and dummy B2 settings. Set
+`CHIRP_TEST_STORAGE_URL` to the same URL so Playwright can intercept uploads
+and downloads.
 
 ---
 

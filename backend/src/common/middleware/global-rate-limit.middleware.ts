@@ -10,9 +10,11 @@ interface RateLimitEntry {
 export class GlobalRateLimitMiddleware implements NestMiddleware {
   private readonly ipRequests = new Map<string, RateLimitEntry>();
   private readonly windowMs = 60 * 1000; // 1 minute
-  private readonly maxRequests = 120; // 120 req / min per IP
+  private readonly maxRequests: number;
 
   constructor() {
+    const configuredLimit = Number(process.env.HTTP_RATE_LIMIT_PER_MINUTE);
+    this.maxRequests = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 120;
     // Prune stale IP entries every 2 minutes
     setInterval(() => {
       const now = Date.now();

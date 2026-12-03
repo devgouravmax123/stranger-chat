@@ -31,7 +31,7 @@ test.describe('F & J. Notifications, Settings & Account Deletion Lifecycle', () 
     await expect(page.getByText('Application Settings')).toBeVisible();
 
     // 3. Initiate Account Deletion
-    const deleteAccountTrigger = page.locator('button:has-text("Logout / Delete Account")');
+    const deleteAccountTrigger = page.getByRole('button', { name: /Log Out & Delete Account/i });
     await expect(deleteAccountTrigger).toBeVisible();
     await deleteAccountTrigger.click();
 

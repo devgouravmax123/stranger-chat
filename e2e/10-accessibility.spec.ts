@@ -130,17 +130,17 @@ test.describe('Phase 10: Exhaustive Accessibility Suite (axe-core, keyboard, dia
     await expect(msgInput).toBeVisible();
 
     // Verify mic button has accessible label
-    const micBtn = pageA.locator('button[aria-label="Record Voice Note"]');
+    const micBtn = pageA.getByRole('button', { name: 'Record voice message' });
     await expect(micBtn).toBeVisible();
 
     // Verify emoji and photo buttons have accessible labels
-    const emojiBtn = pageA.locator('button[aria-label="Open emoji picker"]');
+    const emojiBtn = pageA.getByRole('button', { name: 'Emoji', exact: true });
     await expect(emojiBtn).toBeVisible();
-    const photoBtn = pageA.locator('button[aria-label="Upload photo"]');
+    const photoBtn = pageA.getByRole('button', { name: 'Attach media' });
     await expect(photoBtn).toBeVisible();
 
     // Verify Sidebar Hamburger accessible label
-    const navToggle = pageA.locator('button[aria-label="Toggle Sidebar Navigation"]');
+    const navToggle = pageA.getByRole('button', { name: /^Toggle Sidebar Navigation/ }).filter({ visible: true }).first();
     await expect(navToggle).toBeVisible();
 
     // Verify Notifications button accessible label

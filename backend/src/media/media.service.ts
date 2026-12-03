@@ -62,6 +62,12 @@ export class MediaService {
     dto: PresignedUploadDto,
   ): Promise<PresignedUploadResponse> {
     if (!this.b2Storage.getIsConfigured()) {
+      if (process.env.NODE_ENV !== 'production') {
+        throw new ServiceUnavailableException({
+          code: 'MEDIA_STORAGE_NOT_CONFIGURED',
+          message: 'Backblaze B2 storage is not configured on the server.',
+        });
+      }
       throw new ServiceUnavailableException(
         'Backblaze B2 storage is not configured on the server.',
       );

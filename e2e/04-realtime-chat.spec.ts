@@ -48,6 +48,13 @@ test.describe('D. Realtime Chat & Message Flow', () => {
     await expect(pageA.getByText('Hi User A, nice to meet you!')).toBeVisible({ timeout: 10000 });
     await expect(pageB.getByText('Hi User A, nice to meet you!')).toBeVisible({ timeout: 10000 });
 
+    await pageA.reload();
+    await expect(pageA.getByText('Hi User A, nice to meet you!')).toBeVisible();
+    await expect(pageA.getByText('Hello User B!')).toBeVisible();
+    await pageA.getByPlaceholder('Type a message...').fill('Back after refresh');
+    await pageA.getByRole('button', { name: 'Send message' }).click();
+    await expect(pageB.getByText('Back after refresh')).toBeVisible();
+
     // 4. End Chat flow: User A clicks "End Chat"
     await pageA.getByRole('button', { name: 'End Chat' }).click();
 

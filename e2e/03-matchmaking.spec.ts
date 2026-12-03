@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { completeProfileSetup, generateTestUsername } from './helpers/test-utils';
 
 test.describe('C. Stranger Matchmaking Flow', () => {
-  test('should enter matchmaking queue and allow user to cancel search', async ({ page }) => {
+  test('should remove a cancelled search from the matchmaking queue', async ({ page, browser }) => {
     await page.goto('/');
     await completeProfileSetup(page, { username: generateTestUsername('QueueUser') });
 
@@ -22,6 +22,19 @@ test.describe('C. Stranger Matchmaking Flow', () => {
 
     // User should return to idle screen with "Find a Stranger" visible
     await expect(findStrangerBtn).toBeVisible({ timeout: 10000 });
+
+    const otherContext = await browser.newContext();
+    try {
+      const otherPage = await otherContext.newPage();
+      await otherPage.goto('/');
+      await completeProfileSetup(otherPage);
+      await otherPage.getByRole('button', { name: 'Find a Stranger' }).click();
+      await expect(otherPage.getByText('No one is live right now')).toBeVisible();
+      await expect(findStrangerBtn).toBeVisible();
+      await otherPage.getByRole('button', { name: 'Cancel Search' }).click();
+    } finally {
+      await otherContext.close();
+    }
   });
 
   test('should match two independent users and enter stranger chat', async ({ browser }) => {

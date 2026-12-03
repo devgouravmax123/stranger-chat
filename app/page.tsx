@@ -50,7 +50,7 @@ import {
   MAX_VOICE_DURATION_SECONDS,
 } from "@/lib/crypto";
 import {
-  uploadEncryptedMediaToB2,
+  prepareEncryptedMedia,
   downloadAndDecryptMediaFromB2,
 } from "@/lib/mediaUploader";
 
@@ -75,6 +75,7 @@ type MatchPreferences = {
 };
 
 type MatchedData = {
+  resumed?: boolean;
   roomId: string;
   chatId: string;
   userId: string;
@@ -205,6 +206,21 @@ function clearPersistedAuth() {
   }
 }
 
+async function sendChatPayload(
+  socket: Socket,
+  event: "send_message" | "send_friend_message",
+  payload: { chatId: string; clientId: string; envelope: E2EEMessageEnvelope | E2EEMediaEnvelope | E2EEMediaV2Envelope; roomId?: string; replyToId?: string; text?: string },
+) {
+  if (!socket.connected) throw new Error("Chirp is reconnecting. Please try again.");
+  const result: { ok: boolean; message?: string } | undefined = await socket
+    .timeout(12000)
+    .emitWithAck(event, payload)
+    .catch(() => {
+      throw new Error("Chirp could not confirm delivery.");
+    });
+  if (!result?.ok) throw new Error(result?.message || "The message could not be sent.");
+}
+
 export default function Home() {
   // ==========================================
   // CORE STATE
@@ -244,6 +260,9 @@ export default function Home() {
   // ==========================================
 
   const [waiting, setWaiting] = useState(false);
+  const searchRequestedRef = useRef(false);
+  const nextStrangerRequestedRef = useRef(false);
+  const endChatPendingRef = useRef(false);
   const [matchingMode, setMatchingMode] = useState<"idle" | "searching" | "no-one-live" | "keep-waiting">("idle");
   const [searchElapsedSeconds, setSearchElapsedSeconds] = useState(0);
   const searchTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -519,6 +538,7 @@ export default function Home() {
       if (storedToken) {
         try {
           const verifyRes = await fetch(`${BACKEND_URL}/users/me`, {
+            signal: AbortSignal.timeout(10000),
             headers: {
               Authorization: `Bearer ${storedToken}`,
             },
@@ -597,6 +617,49 @@ export default function Home() {
     };
   }, [sessionKey]);
 
+  const clearMatchingTimers = useCallback(() => {
+    if (noLiveTimeoutRef.current) {
+      clearTimeout(noLiveTimeoutRef.current);
+      noLiveTimeoutRef.current = null;
+    }
+    if (searchTimerRef.current) {
+      clearInterval(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+  }, []);
+
+  const resetStrangerForNextSearch = useCallback(() => {
+    videoCallTeardownRef.current?.();
+    setIsVideoChatOpen(false);
+    setUnreadVideoChatCount(0);
+    clearConversationKeyCache();
+    setStrangerPublicKey(null);
+    strangerPublicKeyRef.current = null;
+    setMessages([]);
+    setReplyingTo(null);
+    setStrangerTyping(false);
+    setMatchScore(null);
+    setStrangerRoomId(null);
+    strangerRoomIdRef.current = null;
+    setStrangerChatId(null);
+    strangerChatIdRef.current = null;
+    setStrangerUserId(null);
+    setFriendRequestSent(false);
+    setFriendRequestMessage("");
+    setIsSendingFriendRequest(false);
+    setIsAlreadyFriend(false);
+    setNotifications((prev) => {
+      const remaining = prev.filter((n) => n.type !== "STRANGER_MESSAGE");
+      const removedCount = prev.length - remaining.length;
+      if (removedCount > 0) {
+        setUnreadNotificationsCount((c) => Math.max(0, c - removedCount));
+      }
+      return remaining;
+    });
+    setMessage("");
+    setViewProfile(null);
+  }, []);
+
   // ==========================================
   // SOCKET INITIALIZATION & LIFECYCLE
   // ==========================================
@@ -604,10 +667,13 @@ export default function Home() {
   useEffect(() => {
     if (!authBootstrapped || isAccountDeletedRef.current) return;
 
-    const { token: currentToken, userId: currentUserId } = getPersistedAuth();
+    const { token: currentToken } = getPersistedAuth();
 
     const newSocket = io(BACKEND_URL, {
-      auth: { userId: currentUserId, token: currentToken },
+      auth: (callback) => {
+        const { token, userId } = getPersistedAuth();
+        callback({ userId, token });
+      },
     });
 
     setSocket(newSocket);
@@ -685,11 +751,18 @@ export default function Home() {
     // ==========================================
 
     newSocket.on("waiting", () => {
+      if (!searchRequestedRef.current) return;
+      if (nextStrangerRequestedRef.current) {
+        nextStrangerRequestedRef.current = false;
+        resetStrangerForNextSearch();
+      }
       setWaiting(true);
       navigateTo("matching", false);
     });
 
     newSocket.on("already_in_match", (data?: { message?: string }) => {
+      searchRequestedRef.current = false;
+      nextStrangerRequestedRef.current = false;
       showNotification(data?.message || "You are already in match");
       setWaiting(false);
       setMatchingMode("idle");
@@ -698,6 +771,10 @@ export default function Home() {
     });
 
     newSocket.on("matched", (data: MatchedData) => {
+      if (!data.resumed && !searchRequestedRef.current) return;
+      if (nextStrangerRequestedRef.current) resetStrangerForNextSearch();
+      searchRequestedRef.current = false;
+      nextStrangerRequestedRef.current = false;
       // Clear timers
       if (noLiveTimeoutRef.current) {
         clearTimeout(noLiveTimeoutRef.current);
@@ -713,6 +790,7 @@ export default function Home() {
       setUserId(data.userId);
       userIdRef.current = data.userId;
       setStrangerRoomId(data.roomId);
+      strangerRoomIdRef.current = data.roomId;
       setStrangerChatId(data.chatId);
       strangerChatIdRef.current = data.chatId;
       setStrangerUserId(data.strangerUserId);
@@ -932,7 +1010,17 @@ export default function Home() {
           })
         );
 
-        setMessages(history);
+        if (!activeChatId || activeChatId !== strangerChatIdRef.current) {
+          history.forEach((item) => {
+            revokeSingleObjectUrl(item.audioUrl);
+            revokeSingleObjectUrl(item.imageUrl);
+          });
+          return;
+        }
+        setMessages((prev) => {
+          const historyIds = new Set(history.map((item) => item.id));
+          return [...history, ...prev.filter((item) => !historyIds.has(item.id))];
+        });
 
         const unreadStranger = history
           .filter((m) => m.sender === "stranger" && m.id && m.status !== "seen")
@@ -986,6 +1074,8 @@ export default function Home() {
 
       // 2. Clear matching timers & crypto key cache
       clearMatchingTimers();
+      searchRequestedRef.current = false;
+      nextStrangerRequestedRef.current = false;
       clearConversationKeyCache();
       setStrangerPublicKey(null);
       strangerPublicKeyRef.current = null;
@@ -1028,6 +1118,29 @@ export default function Home() {
       }
     };
 
+    newSocket.on("disconnect", () => {
+      if (searchRequestedRef.current) {
+        clearMatchingTimers();
+        searchRequestedRef.current = false;
+        nextStrangerRequestedRef.current = false;
+        setWaiting(false);
+        setMatchingMode("idle");
+        setSearchElapsedSeconds(0);
+      }
+      if (strangerRoomIdRef.current) setStrangerStatus("connecting");
+    });
+
+    newSocket.on("connect_error", () => {
+      showNotification("Could not connect to Chirp. Reconnecting…");
+      setCheckingProfile(false);
+    });
+
+    newSocket.on("stranger_session_missing", () => {
+      if (strangerRoomIdRef.current && strangerStatusRef.current === "connecting") {
+        handleStrangerDisconnection("Your previous chat has ended.");
+      }
+    });
+
     newSocket.on("stranger_offline", (data?: { roomId?: string }) => {
       if (!strangerRoomIdRef.current) return;
       if (data?.roomId && data.roomId !== strangerRoomIdRef.current) return;
@@ -1043,50 +1156,14 @@ export default function Home() {
     newSocket.on("stranger_skipped", (data?: { roomId?: string }) => {
       if (!strangerRoomIdRef.current) return;
       if (data?.roomId && data.roomId !== strangerRoomIdRef.current) return;
-      if (strangerStatusRef.current === "disconnected") return;
-
-      setStrangerStatus("disconnected");
-      setStrangerRoomId(null);
-      strangerRoomIdRef.current = null;
-      setStrangerChatId(null);
-      strangerChatIdRef.current = null;
-      showNotification("Stranger skipped to the next person.");
-
-      // Clear any pending stranger notifications for this ended chat
-      setNotifications((prev) => {
-        const remaining = prev.filter((n) => n.type !== "STRANGER_MESSAGE");
-        const diff = prev.length - remaining.length;
-        if (diff > 0) setUnreadNotificationsCount((c) => Math.max(0, c - diff));
-        return remaining;
-      });
+      handleStrangerDisconnection("Stranger skipped to the next person.");
     });
 
     newSocket.on("stranger_blocked", (data?: { roomId?: string }) => {
       if (!strangerRoomIdRef.current) return;
       if (data?.roomId && data.roomId !== strangerRoomIdRef.current) return;
 
-      setStrangerStatus("disconnected");
-      setStrangerRoomId(null);
-      strangerRoomIdRef.current = null;
-      setStrangerChatId(null);
-      strangerChatIdRef.current = null;
-      showNotification("Stranger has been blocked.");
-
-      // Clear any pending stranger notifications for this ended chat
-      setNotifications((prev) => {
-        const remaining = prev.filter((n) => n.type !== "STRANGER_MESSAGE");
-        const diff = prev.length - remaining.length;
-        if (diff > 0) setUnreadNotificationsCount((c) => Math.max(0, c - diff));
-        return remaining;
-      });
-
-      // Clean up chat view safely
-      setTimeout(() => {
-        setMessages([]);
-        setStrangerUserId(null);
-        setWaiting(false);
-        navigateTo("matching");
-      }, 1200);
+      handleStrangerDisconnection("Stranger has been blocked.");
     });
 
     // ==========================================
@@ -1132,6 +1209,7 @@ export default function Home() {
     newSocket.on(
       "receive_message",
       async (data: {
+        chatId?: string;
         id: string;
         clientId?: string;
         text?: string;
@@ -1144,11 +1222,14 @@ export default function Home() {
         status?: "sending" | "sent" | "delivered" | "seen";
         replyTo?: {
           id: string;
+          senderId?: string;
           content?: string;
           text?: string;
           type?: "text" | "audio" | "image";
         } | null;
       }) => {
+        const activeChatId = strangerChatIdRef.current;
+        if (!activeChatId || (data.chatId && data.chatId !== activeChatId)) return;
         let msgType = data.type || "text";
         let audioUrl = data.audioUrl;
         let imageUrl = data.imageUrl;
@@ -1156,7 +1237,6 @@ export default function Home() {
 
         // Handle E2EE envelope decryption
         if (data.envelope) {
-          const activeChatId = strangerChatIdRef.current;
           let peerKey = strangerPublicKeyRef.current;
 
           // Fallback: if stranger public key not yet in ref, fetch profile
@@ -1165,7 +1245,7 @@ export default function Home() {
               const pRes = await fetch(`${BACKEND_URL}/users/${data.senderId}/profile`);
               if (pRes.ok) {
                 const pData = await pRes.json();
-                if (pData?.publicKey) {
+                if (pData?.publicKey && strangerChatIdRef.current === activeChatId) {
                   peerKey = pData.publicKey;
                   setStrangerPublicKey(pData.publicKey);
                   strangerPublicKeyRef.current = pData.publicKey;
@@ -1242,7 +1322,7 @@ export default function Home() {
         if (data.replyTo) {
           let replyText = data.replyTo.text || "";
           if (data.replyTo.content) {
-            const unpackedMediaReply = unpackE2EEMedia(data.replyTo.content);
+            const unpackedMediaReply = unpackE2EEAnyMedia(data.replyTo.content);
             const unpackedTextReply = !unpackedMediaReply ? unpackE2EEMessage(data.replyTo.content) : null;
             if ((unpackedMediaReply || unpackedTextReply) && strangerChatIdRef.current && strangerPublicKeyRef.current) {
               try {
@@ -1252,7 +1332,7 @@ export default function Home() {
                   replyText = await decryptTextMessage(
                     data.replyTo.content,
                     strangerChatIdRef.current,
-                    data.senderId,
+                    data.replyTo.senderId || data.senderId,
                     strangerPublicKeyRef.current
                   );
                 }
@@ -1270,6 +1350,11 @@ export default function Home() {
           };
         }
 
+        if (strangerChatIdRef.current !== activeChatId) {
+          revokeSingleObjectUrl(audioUrl);
+          revokeSingleObjectUrl(imageUrl);
+          return;
+        }
         const isAudio = msgType === "audio";
         const isImage = msgType === "image";
 
@@ -1279,7 +1364,7 @@ export default function Home() {
           text: isImage
             ? displayText || "Photo message"
             : isAudio
-            ? "Voice message"
+            ? displayText || "Voice message"
             : displayText,
           sender: data.senderId === userIdRef.current ? "me" : "stranger",
           timestamp: data.timestamp,
@@ -1308,7 +1393,8 @@ export default function Home() {
               );
             }
           }
-          return [...prev, newMsg];
+          if (prev.some((item) => item.id === newMsg.id)) return prev;
+          return [...prev, newMsg].sort((a, b) => a.timestamp - b.timestamp);
         });
 
         // If in video call and chat panel is closed, increment unread counter
@@ -1539,7 +1625,19 @@ export default function Home() {
       showNotification(data.message);
     });
 
-    newSocket.on("rate_limit_exceeded", (data: { message: string }) => {
+    newSocket.on("rate_limit_exceeded", (data: { message: string; action?: string; chatEnded?: boolean }) => {
+      if (data.action === "matchmaking") {
+        if (data.chatEnded) {
+          resetStrangerForNextSearch();
+          navigateTo("matching");
+        }
+        searchRequestedRef.current = false;
+        nextStrangerRequestedRef.current = false;
+        clearMatchingTimers();
+        setWaiting(false);
+        setMatchingMode("idle");
+        setSearchElapsedSeconds(0);
+      }
       showNotification(`⚠️ ${data.message}`);
     });
 
@@ -1548,8 +1646,11 @@ export default function Home() {
     // ==========================================
 
     newSocket.on("friend_room_opened", async (data: any) => {
+      if (data.friendId !== selectedFriendRef.current?.id) return;
+      friendRoomIdRef.current = data.roomId;
       setFriendRoomId(data.roomId);
       if (data.chatId) {
+        friendChatIdRef.current = data.chatId;
         setFriendChatId(data.chatId);
       }
       const currentUserId = userIdRef.current;
@@ -1562,7 +1663,7 @@ export default function Home() {
           const pRes = await fetch(`${BACKEND_URL}/users/${selectedFriendRef.current.id}/profile`);
           if (pRes.ok) {
             const pData = await pRes.json();
-            if (pData?.publicKey) {
+            if (pData?.publicKey && friendRoomIdRef.current === data.roomId) {
               peerKey = pData.publicKey;
               setSelectedFriend((prev) => (prev ? { ...prev, publicKey: pData.publicKey } : prev));
             }
@@ -1838,7 +1939,17 @@ export default function Home() {
         })
       );
 
-      setFriendMessages(history);
+      if (friendRoomIdRef.current !== data.roomId || selectedFriendRef.current?.id !== data.friendId) {
+        history.forEach((message) => {
+          revokeSingleObjectUrl(message.audioUrl);
+          revokeSingleObjectUrl(message.imageUrl);
+        });
+        return;
+      }
+      setFriendMessages((prev) => {
+        const historyIds = new Set(history.map((message) => message.id));
+        return [...history, ...prev.filter((message) => !historyIds.has(message.id))];
+      });
       setFriendChatLoading(false);
       navigateTo("friend-chat");
 
@@ -1856,6 +1967,7 @@ export default function Home() {
     });
 
     newSocket.on("receive_friend_message", async (data: {
+      roomId?: string;
       id: string;
       clientId?: string;
       text?: string;
@@ -1867,11 +1979,16 @@ export default function Home() {
       imageUrl?: string;
       replyTo?: {
         id: string;
+        senderId?: string;
         content?: string;
         text?: string;
         type?: "text" | "audio" | "image";
       } | null;
     }) => {
+      const activeChatId = friendChatIdRef.current;
+      const selectedFriendId = selectedFriendRef.current?.id;
+      if (!activeChatId || !selectedFriendId || (data.roomId && data.roomId !== friendRoomIdRef.current) ||
+          (data.senderId !== selectedFriendId && data.senderId !== userIdRef.current)) return;
       let msgType = data.type || "text";
       let audioUrl = data.audioUrl;
       let imageUrl = data.imageUrl;
@@ -1879,7 +1996,6 @@ export default function Home() {
 
       // Handle E2EE envelope decryption
       if (data.envelope) {
-        const activeChatId = friendChatIdRef.current;
         let peerKey = selectedFriendRef.current?.publicKey || null;
 
         // Fallback: fetch public key if not yet cached
@@ -1888,7 +2004,7 @@ export default function Home() {
             const pRes = await fetch(`${BACKEND_URL}/users/${data.senderId}/profile`);
             if (pRes.ok) {
               const pData = await pRes.json();
-              if (pData?.publicKey) {
+              if (pData?.publicKey && friendChatIdRef.current === activeChatId) {
                 peerKey = pData.publicKey;
                 setSelectedFriend((prev) => (prev && prev.id === data.senderId ? { ...prev, publicKey: pData.publicKey } : prev));
               }
@@ -1964,7 +2080,7 @@ export default function Home() {
       if (data.replyTo) {
         let replyText = data.replyTo.text || "";
         if (data.replyTo.content) {
-          const unpackedMediaReply = unpackE2EEMedia(data.replyTo.content);
+          const unpackedMediaReply = unpackE2EEAnyMedia(data.replyTo.content);
           const unpackedTextReply = !unpackedMediaReply ? unpackE2EEMessage(data.replyTo.content) : null;
           if ((unpackedMediaReply || unpackedTextReply) && friendChatIdRef.current) {
             const peerKey = selectedFriendRef.current?.publicKey || null;
@@ -1976,7 +2092,7 @@ export default function Home() {
                   replyText = await decryptTextMessage(
                     data.replyTo.content,
                     friendChatIdRef.current,
-                    data.senderId,
+                    data.replyTo.senderId || data.senderId,
                     peerKey
                   );
                 }
@@ -1997,6 +2113,11 @@ export default function Home() {
         };
       }
 
+      if (friendChatIdRef.current !== activeChatId) {
+        revokeSingleObjectUrl(audioUrl);
+        revokeSingleObjectUrl(imageUrl);
+        return;
+      }
       const isAudio = msgType === "audio";
       const isImage = msgType === "image";
 
@@ -2006,7 +2127,7 @@ export default function Home() {
         text: isImage
           ? displayText || "Photo message"
           : isAudio
-          ? "Voice message"
+          ? displayText || "Voice message"
           : displayText,
         sender: data.senderId === userIdRef.current ? "me" : "stranger",
         timestamp: data.timestamp,
@@ -2035,7 +2156,8 @@ export default function Home() {
             );
           }
         }
-        return [...prev, newMsg];
+        if (prev.some((item) => item.id === newMsg.id)) return prev;
+        return [...prev, newMsg].sort((a, b) => a.timestamp - b.timestamp);
       });
 
       // If in friend video call and chat drawer is closed, increment unread counter
@@ -2138,9 +2260,11 @@ export default function Home() {
     });
 
     return () => {
+      newSocket.removeAllListeners();
       newSocket.disconnect();
+      clearMatchingTimers();
     };
-  }, [navigateTo, showNotification, sessionKey, authBootstrapped]);
+  }, [navigateTo, showNotification, sessionKey, authBootstrapped, clearMatchingTimers, resetStrangerForNextSearch]);
 
   // ==========================================
   // MATCHMAKING & STRANGER CHAT ACTIONS
@@ -2154,26 +2278,25 @@ export default function Home() {
     );
   };
 
-  const clearMatchingTimers = useCallback(() => {
-    if (noLiveTimeoutRef.current) {
-      clearTimeout(noLiveTimeoutRef.current);
-      noLiveTimeoutRef.current = null;
-    }
-    if (searchTimerRef.current) {
-      clearInterval(searchTimerRef.current);
-      searchTimerRef.current = null;
-    }
-  }, []);
+  const requestEndChat = useCallback(() => {
+    if (!socket?.connected || endChatPendingRef.current) return;
+    endChatPendingRef.current = true;
+    void socket.timeout(8000).emitWithAck("end_chat").catch(() => {
+      showNotification("Chirp could not confirm that the chat ended.");
+    }).finally(() => {
+      endChatPendingRef.current = false;
+    });
+  }, [socket, showNotification]);
 
   const handleCancelSearch = useCallback(() => {
+    searchRequestedRef.current = false;
+    nextStrangerRequestedRef.current = false;
     clearMatchingTimers();
     setWaiting(false);
     setMatchingMode("idle");
     setSearchElapsedSeconds(0);
-    if (socket) {
-      socket.emit("end_chat");
-    }
-  }, [socket, clearMatchingTimers]);
+    requestEndChat();
+  }, [requestEndChat, clearMatchingTimers]);
 
   const handleKeepWaiting = useCallback(() => {
     clearMatchingTimers();
@@ -2189,10 +2312,12 @@ export default function Home() {
     const activeSocket = socket || socketRef.current;
     const effectiveUserId = userId || userIdRef.current || getPersistedAuth().userId;
 
-    if (!activeSocket) {
+    if (!activeSocket?.connected || !userIdRef.current) {
       showNotification("Connecting to server... Please wait a moment.");
       return;
     }
+    if (searchRequestedRef.current || endChatPendingRef.current) return;
+    searchRequestedRef.current = true;
 
     const preferences: MatchPreferences = {
       language,
@@ -2308,37 +2433,10 @@ export default function Home() {
 
   // FEATURE 1: Skip / Next Stranger
   const handleNextStranger = () => {
-    videoCall.teardownCall();
-    setIsVideoChatOpen(false);
-    setUnreadVideoChatCount(0);
-    if (!socket) return;
-
+    if (!socket?.connected || searchRequestedRef.current) return;
+    searchRequestedRef.current = true;
+    nextStrangerRequestedRef.current = true;
     clearMatchingTimers();
-    clearConversationKeyCache();
-    setStrangerPublicKey(null);
-    strangerPublicKeyRef.current = null;
-    setMessages([]);
-    setReplyingTo(null);
-    setStrangerTyping(false);
-    setMatchScore(null);
-    setStrangerRoomId(null);
-    setStrangerChatId(null);
-    strangerChatIdRef.current = null;
-    setStrangerUserId(null);
-    setFriendRequestSent(false);
-    setFriendRequestMessage("");
-    setIsSendingFriendRequest(false);
-    setIsAlreadyFriend(false);
-    setNotifications((prev) => {
-      const remaining = prev.filter((n) => n.type !== "STRANGER_MESSAGE");
-      const removedCount = prev.length - remaining.length;
-      if (removedCount > 0) {
-        setUnreadNotificationsCount((c) => Math.max(0, c - removedCount));
-      }
-      return remaining;
-    });
-    setMessage("");
-    setViewProfile(null);
     setWaiting(true);
     setSearchElapsedSeconds(0);
     setMatchingMode("searching");
@@ -2361,6 +2459,8 @@ export default function Home() {
 
   // FEATURE 7: Exit Stranger Chat Safely
   const handleExitStrangerChat = () => {
+    searchRequestedRef.current = false;
+    nextStrangerRequestedRef.current = false;
     videoCall.teardownCall();
     setIsVideoChatOpen(false);
     setUnreadVideoChatCount(0);
@@ -2368,9 +2468,7 @@ export default function Home() {
     clearConversationKeyCache();
     setStrangerPublicKey(null);
     strangerPublicKeyRef.current = null;
-    if (socket) {
-      socket.emit("end_chat");
-    }
+    requestEndChat();
     setMessages([]);
     setReplyingTo(null);
     setStrangerTyping(false);
@@ -2424,7 +2522,7 @@ export default function Home() {
   // ==========================================
 
   const sendStrangerMessage = async () => {
-    if (!socket || message.trim() === "" || strangerStatus === "disconnected" || !strangerRoomIdRef.current) return;
+    if (!socket?.connected || message.trim() === "" || strangerStatus !== "online" || !strangerRoomIdRef.current) return;
 
     const activeChatId = strangerChatIdRef.current;
     const peerKey = strangerPublicKeyRef.current;
@@ -2475,35 +2573,39 @@ export default function Home() {
       }
 
       // Transmit ONLY envelope to Socket.IO. Never send 'text' alongside envelope!
-      socket.emit("send_message", {
+      if (strangerChatIdRef.current !== activeChatId) throw new Error("The conversation has changed.");
+      await sendChatPayload(socket, "send_message", {
+        chatId: activeChatId,
         envelope,
         clientId,
         replyToId: targetReplyingTo?.id,
       });
       socket.emit("stop_typing");
     } catch (encErr) {
+      if (strangerChatIdRef.current !== activeChatId) return;
+      setMessage((draft) => draft || text);
       console.error("[E2EE] Failed to encrypt stranger message:", encErr);
       // Revert optimistic message and show non-sensitive notification
       setMessages((prev) => prev.filter((m) => m.clientId !== clientId));
-      showNotification("Message encryption failed. Message was not sent.");
+      showNotification(encErr instanceof Error ? encErr.message : "The message could not be sent.");
     }
   };
 
   const sendStrangerVoice = async (audioBlob: Blob) => {
-    if (!socket || strangerStatus === "disconnected") {
+    if (!socket?.connected || strangerStatus !== "online") {
       showNotification("Voice note couldn't be sent. Please try again.");
-      return;
+      return false;
     }
 
     if (!audioBlob || audioBlob.size === 0) {
       showNotification("Your voice note could not be recorded. Please try again.");
-      return;
+      return false;
     }
 
     if (audioBlob.size > MAX_E2EE_AUDIO_BYTES) {
       const maxMb = (MAX_E2EE_AUDIO_BYTES / (1024 * 1024)).toFixed(1);
       showNotification(`Voice note is too large. Maximum allowed size is ${maxMb} MB.`);
-      return;
+      return false;
     }
 
     const activeChatId = strangerChatIdRef.current;
@@ -2512,7 +2614,7 @@ export default function Home() {
 
     if (!activeChatId || !peerKey || !currentUserId) {
       showNotification("Cannot send voice message: waiting for secure key exchange.");
-      return;
+      return false;
     }
 
     let localBlobUrl: string;
@@ -2545,11 +2647,9 @@ export default function Home() {
     };
 
     setMessages((prev) => [...prev, optimisticMsg]);
-    setReplyingTo(null);
 
     try {
-      // Encrypt audio blob locally with AES-256-GCM and upload directly to Backblaze B2 via presigned PUT URL
-      const { envelope } = await uploadEncryptedMediaToB2(
+      const { envelope } = await prepareEncryptedMedia(
         audioBlob,
         activeChatId,
         currentUserId,
@@ -2557,35 +2657,41 @@ export default function Home() {
         "audio"
       );
 
-      // Emit only after verified successful B2 PUT via send_message
-      socket.emit("send_message", {
+      if (strangerChatIdRef.current !== activeChatId) throw new Error("The conversation has changed.");
+      await sendChatPayload(socket, "send_message", {
+        chatId: activeChatId,
         envelope,
         clientId,
         replyToId: targetReplyingTo?.id,
       });
+      if (strangerChatIdRef.current === activeChatId) {
+        setReplyingTo((draft) => draft === targetReplyingTo ? null : draft);
+      }
+      return true;
     } catch (uploadErr) {
-      console.error("[E2EE] Failed to upload stranger voice note to B2:", uploadErr);
+      console.error("[E2EE] Failed to send stranger voice note:", uploadErr);
       revokeSingleObjectUrl(localBlobUrl);
       setMessages((prev) => prev.filter((m) => m.clientId !== clientId));
-      showNotification("Voice note upload failed. Message was not sent.");
+      if (strangerChatIdRef.current === activeChatId) showNotification("Voice note could not be sent. " + (uploadErr instanceof Error ? uploadErr.message : "Please try again."));
+      return false;
     }
   };
 
   const sendStrangerImage = async (imageFile: File) => {
-    if (!socket || strangerStatus === "disconnected") {
+    if (!socket?.connected || strangerStatus !== "online") {
       showNotification("Photo couldn't be sent. Please try again.");
-      return;
+      return false;
     }
 
     if (!imageFile || !imageFile.type.startsWith("image/")) {
       showNotification("Invalid image file. Please select a valid photo.");
-      return;
+      return false;
     }
 
     if (imageFile.size > MAX_E2EE_IMAGE_BYTES) {
       const maxMb = (MAX_E2EE_IMAGE_BYTES / (1024 * 1024)).toFixed(1);
       showNotification(`Image is too large. Maximum allowed size is ${maxMb} MB.`);
-      return;
+      return false;
     }
 
     const activeChatId = strangerChatIdRef.current;
@@ -2594,7 +2700,7 @@ export default function Home() {
 
     if (!activeChatId || !peerKey || !currentUserId) {
       showNotification("Cannot send photo: waiting for secure key exchange.");
-      return;
+      return false;
     }
 
     // 1. Create a browser-local object URL for instant optimistic rendering
@@ -2628,13 +2734,9 @@ export default function Home() {
     };
 
     setMessages((prev) => [...prev, optimisticMsg]);
-    setMessage("");
-    setReplyingTo(null);
 
     try {
-      // 2. Encrypt locally and upload directly to Backblaze B2 via presigned PUT URL
-      // The browser encrypts BEFORE uploading. Backend and B2 receive ONLY encrypted binary ciphertext!
-      const { envelope } = await uploadEncryptedMediaToB2(
+      const { envelope } = await prepareEncryptedMedia(
         imageFile,
         activeChatId,
         currentUserId,
@@ -2642,19 +2744,26 @@ export default function Home() {
         "image"
       );
 
-      // 3. Emit ONLY after verified successful B2 PUT - NO raw bytes, NO data URLs, NO plaintext!
-      socket.emit("send_message", {
+      if (strangerChatIdRef.current !== activeChatId) throw new Error("The conversation has changed.");
+      await sendChatPayload(socket, "send_message", {
+        chatId: activeChatId,
         envelope,
         clientId,
         replyToId: targetReplyingTo?.id,
         text: captionText || undefined,
       });
+      if (strangerChatIdRef.current === activeChatId) {
+        setReplyingTo((draft) => draft === targetReplyingTo ? null : draft);
+        setMessage((draft) => draft.trim() === captionText ? "" : draft);
+      }
+      return true;
     } catch (uploadErr) {
-      console.error("[E2EE] Failed to upload stranger photo to B2:", uploadErr);
+      console.error("[E2EE] Failed to send stranger photo:", uploadErr);
       // Clean up optimistic object URL on failure
       revokeSingleObjectUrl(localBlobUrl);
       setMessages((prev) => prev.filter((m) => m.clientId !== clientId));
-      showNotification("Photo upload failed. Message was not sent.");
+      if (strangerChatIdRef.current === activeChatId) showNotification("Photo could not be sent. " + (uploadErr instanceof Error ? uploadErr.message : "Please try again."));
+      return false;
     }
   };
 
@@ -2990,10 +3099,19 @@ export default function Home() {
   };
 
   const openFriendChat = (friendship: Friendship) => {
-    if (!socket || !userId) return;
+    if (!socket?.connected || !userId) {
+      showNotification("Chirp is reconnecting. Please try again.");
+      return;
+    }
+    selectedFriendRef.current = friendship.friend;
     setSelectedFriend(friendship.friend);
     setFriendMessages([]);
+    setFriendMessage("");
+    setFriendReplyingTo(null);
+    friendRoomIdRef.current = null;
     setFriendRoomId(null);
+    friendChatIdRef.current = null;
+    setFriendChatId(null);
     setFriendChatLoading(true);
     setFriendsError("");
 
@@ -3012,7 +3130,9 @@ export default function Home() {
       socket.emit("leave_friend_room", { roomId: friendRoomId });
     }
     setSelectedFriend(null);
+    selectedFriendRef.current = null;
     setFriendRoomId(null);
+    friendRoomIdRef.current = null;
     setFriendChatId(null);
     friendChatIdRef.current = null;
     setFriendMessages([]);
@@ -3041,6 +3161,7 @@ export default function Home() {
           isOnline: true,
         };
 
+    selectedFriendRef.current = friendObj;
     setSelectedFriend(friendObj);
     setFriendRoomId(callData.roomId);
     setFriendMessages([]);
@@ -3068,8 +3189,9 @@ export default function Home() {
   };
 
   const sendFriendMessage = async () => {
-    if (!socket || !userId || !friendRoomId || friendMessage.trim() === "") return;
+    if (!socket?.connected || !userId || !friendRoomId || friendMessage.trim() === "") return;
 
+    const targetRoomId = friendRoomId;
     const activeChatId = friendChatIdRef.current;
     let peerKey = selectedFriendRef.current?.publicKey || null;
 
@@ -3079,13 +3201,15 @@ export default function Home() {
         const pRes = await fetch(`${BACKEND_URL}/users/${selectedFriendRef.current.id}/profile`);
         if (pRes.ok) {
           const pData = await pRes.json();
-          if (pData?.publicKey) {
+          if (pData?.publicKey && friendChatIdRef.current === activeChatId) {
             peerKey = pData.publicKey;
             setSelectedFriend((prev) => (prev ? { ...prev, publicKey: pData.publicKey } : prev));
           }
         }
       } catch {}
     }
+
+    if (friendRoomIdRef.current !== targetRoomId || friendChatIdRef.current !== activeChatId) return;
 
     if (!activeChatId || !peerKey) {
       showNotification("Cannot send message: peer encryption key not available.");
@@ -3095,7 +3219,6 @@ export default function Home() {
     const clientId = `client-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
     const text = friendMessage.trim();
     const targetReplyingTo = friendReplyingTo;
-    const targetRoomId = friendRoomId;
 
     // Optimistic UI display
     const optimisticMsg: Message = {
@@ -3133,32 +3256,36 @@ export default function Home() {
       }
 
       // Transmit ONLY envelope to Socket.IO. Never send 'text' alongside envelope!
-      socket.emit("send_friend_message", {
+      if (friendChatIdRef.current !== activeChatId) throw new Error("The conversation has changed.");
+      await sendChatPayload(socket, "send_friend_message", {
+        chatId: activeChatId,
         roomId: targetRoomId,
-        senderId: userId,
         envelope,
         replyToId: targetReplyingTo?.id,
         clientId,
       });
     } catch (encErr) {
+      if (friendChatIdRef.current !== activeChatId) return;
+      setFriendMessage((draft) => draft || text);
       console.error("[E2EE] Failed to encrypt friend message:", encErr);
       // Revert optimistic message and show non-sensitive notification
       setFriendMessages((prev) => prev.filter((m) => m.clientId !== clientId));
-      showNotification("Message encryption failed. Message was not sent.");
+      showNotification(encErr instanceof Error ? encErr.message : "The message could not be sent.");
     }
   };
 
   const sendFriendVoice = async (audioBlob: Blob) => {
-    if (!socket || !friendRoomId) {
+    if (!socket?.connected || !friendRoomId) {
       showNotification("Voice note couldn't be sent. Please try again.");
-      return;
+      return false;
     }
 
     if (!audioBlob || audioBlob.size === 0) {
       showNotification("Your voice note could not be recorded. Please try again.");
-      return;
+      return false;
     }
 
+    const targetRoomId = friendRoomId;
     const activeChatId = friendChatIdRef.current;
     let peerKey = selectedFriendRef.current?.publicKey || null;
 
@@ -3167,7 +3294,7 @@ export default function Home() {
         const pRes = await fetch(`${BACKEND_URL}/users/${selectedFriendRef.current.id}/profile`);
         if (pRes.ok) {
           const pData = await pRes.json();
-          if (pData?.publicKey) {
+          if (pData?.publicKey && friendChatIdRef.current === activeChatId) {
             peerKey = pData.publicKey;
             setSelectedFriend((prev) => (prev ? { ...prev, publicKey: pData.publicKey } : prev));
           }
@@ -3178,12 +3305,14 @@ export default function Home() {
     if (audioBlob.size > MAX_E2EE_AUDIO_BYTES) {
       const maxMb = (MAX_E2EE_AUDIO_BYTES / (1024 * 1024)).toFixed(1);
       showNotification(`Voice note is too large. Maximum allowed size is ${maxMb} MB.`);
-      return;
+      return false;
     }
+
+    if (friendRoomIdRef.current !== targetRoomId || friendChatIdRef.current !== activeChatId) return false;
 
     if (!activeChatId || !peerKey || !userId) {
       showNotification("Cannot send voice message: peer encryption key not available.");
-      return;
+      return false;
     }
 
     let localBlobUrl: string;
@@ -3195,7 +3324,6 @@ export default function Home() {
 
     // Capture conversation context snapshot
     const targetReplyingTo = friendReplyingTo;
-    const targetRoomId = friendRoomId;
     const clientId = `client-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
     const optimisticMsg: Message = {
@@ -3217,11 +3345,9 @@ export default function Home() {
     };
 
     setFriendMessages((prev) => [...prev, optimisticMsg]);
-    setFriendReplyingTo(null);
 
     try {
-      // Encrypt audio blob locally with AES-256-GCM and upload directly to Backblaze B2 via presigned PUT URL
-      const { envelope } = await uploadEncryptedMediaToB2(
+      const { envelope } = await prepareEncryptedMedia(
         audioBlob,
         activeChatId,
         userId,
@@ -3229,39 +3355,45 @@ export default function Home() {
         "audio"
       );
 
-      // Emit only after verified successful B2 PUT via send_friend_message
-      socket.emit("send_friend_message", {
+      if (friendChatIdRef.current !== activeChatId) throw new Error("The conversation has changed.");
+      await sendChatPayload(socket, "send_friend_message", {
+        chatId: activeChatId,
         roomId: targetRoomId,
-        senderId: userId,
         envelope,
         replyToId: targetReplyingTo?.id,
         clientId,
       });
+      if (friendChatIdRef.current === activeChatId) {
+        setFriendReplyingTo((draft) => draft === targetReplyingTo ? null : draft);
+      }
+      return true;
     } catch (uploadErr) {
-      console.error("[E2EE] Failed to upload friend voice note to B2:", uploadErr);
+      console.error("[E2EE] Failed to send friend voice note:", uploadErr);
       revokeSingleObjectUrl(localBlobUrl);
       setFriendMessages((prev) => prev.filter((m) => m.clientId !== clientId));
-      showNotification("Voice note upload failed. Message was not sent.");
+      if (friendChatIdRef.current === activeChatId) showNotification("Voice note could not be sent. " + (uploadErr instanceof Error ? uploadErr.message : "Please try again."));
+      return false;
     }
   };
 
   const sendFriendImage = async (imageFile: File) => {
-    if (!socket || !friendRoomId) {
+    if (!socket?.connected || !friendRoomId) {
       showNotification("Photo couldn't be sent. Please try again.");
-      return;
+      return false;
     }
 
     if (!imageFile || !imageFile.type.startsWith("image/")) {
       showNotification("Invalid image file. Please select a valid photo.");
-      return;
+      return false;
     }
 
     if (imageFile.size > MAX_E2EE_IMAGE_BYTES) {
       const maxMb = (MAX_E2EE_IMAGE_BYTES / (1024 * 1024)).toFixed(1);
       showNotification(`Image is too large. Maximum allowed size is ${maxMb} MB.`);
-      return;
+      return false;
     }
 
+    const targetRoomId = friendRoomId;
     const activeChatId = friendChatIdRef.current;
     let peerKey = selectedFriendRef.current?.publicKey || null;
 
@@ -3270,7 +3402,7 @@ export default function Home() {
         const pRes = await fetch(`${BACKEND_URL}/users/${selectedFriendRef.current.id}/profile`);
         if (pRes.ok) {
           const pData = await pRes.json();
-          if (pData?.publicKey) {
+          if (pData?.publicKey && friendChatIdRef.current === activeChatId) {
             peerKey = pData.publicKey;
             setSelectedFriend((prev) => (prev ? { ...prev, publicKey: pData.publicKey } : prev));
           }
@@ -3278,9 +3410,11 @@ export default function Home() {
       } catch {}
     }
 
+    if (friendRoomIdRef.current !== targetRoomId || friendChatIdRef.current !== activeChatId) return false;
+
     if (!activeChatId || !peerKey || !userId) {
       showNotification("Cannot send photo: peer encryption key not available.");
-      return;
+      return false;
     }
 
     // 1. Create a browser-local object URL for instant optimistic rendering
@@ -3292,7 +3426,6 @@ export default function Home() {
     }
 
     const targetReplyingTo = friendReplyingTo;
-    const targetRoomId = friendRoomId;
     const clientId = `client-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
     const captionText = friendMessage.trim();
@@ -3315,12 +3448,10 @@ export default function Home() {
     };
 
     setFriendMessages((prev) => [...prev, optimisticMsg]);
-    setFriendMessage("");
-    setFriendReplyingTo(null);
 
     try {
       // 2. Encrypt locally and upload directly to Backblaze B2 via presigned PUT URL
-      const { envelope } = await uploadEncryptedMediaToB2(
+      const { envelope } = await prepareEncryptedMedia(
         imageFile,
         activeChatId,
         userId,
@@ -3328,20 +3459,26 @@ export default function Home() {
         "image"
       );
 
-      // 3. Emit ONLY after verified successful B2 PUT via send_friend_message
-      socket.emit("send_friend_message", {
+      if (friendChatIdRef.current !== activeChatId) throw new Error("The conversation has changed.");
+      await sendChatPayload(socket, "send_friend_message", {
+        chatId: activeChatId,
         roomId: targetRoomId,
-        senderId: userId,
         envelope,
         replyToId: targetReplyingTo?.id,
         clientId,
         text: captionText || undefined,
       });
+      if (friendChatIdRef.current === activeChatId) {
+        setFriendReplyingTo((draft) => draft === targetReplyingTo ? null : draft);
+        setFriendMessage((draft) => draft.trim() === captionText ? "" : draft);
+      }
+      return true;
     } catch (uploadErr) {
-      console.error("[E2EE] Failed to upload friend photo to B2:", uploadErr);
+      console.error("[E2EE] Failed to send friend photo:", uploadErr);
       revokeSingleObjectUrl(localBlobUrl);
       setFriendMessages((prev) => prev.filter((m) => m.clientId !== clientId));
-      showNotification("Photo upload failed. Message was not sent.");
+      if (friendChatIdRef.current === activeChatId) showNotification("Photo could not be sent. " + (uploadErr instanceof Error ? uploadErr.message : "Please try again."));
+      return false;
     }
   };
 
@@ -3644,6 +3781,7 @@ export default function Home() {
         onSelectSuggestion={(text) => setFriendMessage(text)}
       />
       <MessageInput
+        key={friendChatId}
         message={friendMessage}
         setMessage={setFriendMessage}
         sendMessage={sendFriendMessage}
@@ -3691,6 +3829,7 @@ export default function Home() {
 
       {/* Message Input with Voice, Image, Debounced typing */}
       <MessageInput
+        key={strangerChatId}
         message={message}
         setMessage={setMessage}
         sendMessage={sendStrangerMessage}
@@ -3700,7 +3839,7 @@ export default function Home() {
         onCancelReply={() => setReplyingTo(null)}
         onTypingStart={handleTypingStart}
         onTypingStop={handleTypingStop}
-        disabled={strangerStatus === "disconnected"}
+        disabled={strangerStatus !== "online"}
         isVoiceDisabled={
           videoCall.callState === "connecting" ||
           videoCall.callState === "connected" ||
@@ -4406,7 +4545,10 @@ export default function Home() {
 
                       <button
                         type="button"
-                        onClick={() => navigateTo("discover")}
+                        onClick={() => {
+                          handleCancelSearch();
+                          navigateTo("discover");
+                        }}
                         className="w-full py-2.5 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white border border-zinc-700/60 text-xs font-semibold transition flex items-center justify-center gap-2 active:scale-95"
                       >
                         <span>🌟</span>
