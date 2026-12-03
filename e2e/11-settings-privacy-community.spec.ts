@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { completeProfileSetup, generateTestUsername } from './helpers/test-utils';
 
 test.describe('Settings: Privacy Policy and Community Flows', () => {
-  test('should open Settings, view Privacy Policy, view Community with Instagram icon, and preserve existing settings navigation', async ({ page }) => {
+  test('should open Settings, view Privacy Policy, view Community with Instagram link, and preserve existing settings navigation', async ({ page }) => {
     await page.goto('/');
 
     const username = await completeProfileSetup(page, { username: generateTestUsername('SettingsUser') });
@@ -44,10 +44,9 @@ test.describe('Settings: Privacy Policy and Community Flows', () => {
 
     // 6. Community opens when clicked
     await communityItemBtn.click();
-    await expect(page.getByRole('heading', { name: 'Community', level: 1 })).toBeVisible();
-    await expect(page.getByText('Follow Chirp and stay connected with the community.')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Community', exact: true })).toBeVisible();
 
-    // 7. Instagram icon is visible
+    // 7. Instagram link is visible
     const instagramLink = page.getByRole('link', { name: 'Follow Chirp on Instagram' });
     await expect(instagramLink).toBeVisible();
 

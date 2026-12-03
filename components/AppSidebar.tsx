@@ -77,7 +77,7 @@ export default function AppSidebar({
           role="dialog"
           aria-modal="true"
           aria-labelledby="settings-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
           onClick={() => {
             setShowSettingsModal(false);
             setSettingsSubView("main");
@@ -86,7 +86,7 @@ export default function AppSidebar({
           <div
             className={`w-full ${
               settingsSubView === "privacy" ? "max-w-lg" : "max-w-sm"
-            } bg-chirp-panel border border-chirp-line rounded-3xl p-6 shadow-2xl text-foreground transition-all`}
+            } chirp-card p-6`}
             onClick={(e) => e.stopPropagation()}
           >
             {settingsSubView === "main" && (
@@ -102,9 +102,9 @@ export default function AppSidebar({
                       setSettingsSubView("main");
                     }}
                     aria-label="Close application settings"
-                    className="text-chirp-muted hover:text-foreground text-sm"
+                    className="chirp-icon-button"
                   >
-                    ✕
+                    <X size={18} />
                   </button>
                 </div>
 
@@ -113,26 +113,24 @@ export default function AppSidebar({
                   <button
                     type="button"
                     onClick={() => setSettingsSubView("privacy")}
-                    className="w-full flex items-center justify-between p-2.5 rounded-xl bg-background hover:bg-chirp-subtle border border-chirp-line text-foreground hover:text-foreground transition group"
+                    className="chirp-button chirp-button-quiet w-full justify-start"
                   >
                     <span className="flex items-center gap-2">
                       <FileText size={17} aria-hidden="true" />
                       <span>Privacy Policy</span>
                     </span>
-                    <span className="text-chirp-muted group-hover:text-foreground font-bold text-sm">›</span>
                   </button>
 
                   {/* Navigation item to Community */}
                   <button
                     type="button"
                     onClick={() => setSettingsSubView("community")}
-                    className="w-full flex items-center justify-between p-2.5 rounded-xl bg-background hover:bg-chirp-subtle border border-chirp-line text-foreground hover:text-foreground transition group"
+                    className="chirp-button chirp-button-quiet w-full justify-start"
                   >
                     <span className="flex items-center gap-2">
                       <Globe2 size={17} aria-hidden="true" />
                       <span>Community</span>
                     </span>
-                    <span className="text-chirp-muted group-hover:text-foreground font-bold text-sm">›</span>
                   </button>
                 </div>
 
@@ -141,7 +139,7 @@ export default function AppSidebar({
                   <button
                     type="button"
                     onClick={() => setShowConfirmDelete(true)}
-                    className="w-full py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-semibold text-rose-700 hover:text-rose-700 flex items-center justify-center gap-2 transition"
+                    className="w-full py-2.5 px-3 rounded-xl bg-chirp-error-surface hover:bg-chirp-error-surface border border-chirp-error-line text-xs font-semibold text-chirp-error hover:text-chirp-error flex items-center justify-center gap-2 transition"
                   >
                     <Trash2 size={16} /> Log Out & Delete Account
                   </button>
@@ -181,9 +179,9 @@ export default function AppSidebar({
                       setSettingsSubView("main");
                     }}
                     aria-label="Close application settings"
-                    className="text-chirp-muted hover:text-foreground text-sm"
+                    className="chirp-icon-button"
                   >
-                    ✕
+                    <X size={18} />
                   </button>
                 </div>
 
@@ -269,44 +267,23 @@ export default function AppSidebar({
                       setSettingsSubView("main");
                     }}
                     aria-label="Close application settings"
-                    className="text-chirp-muted hover:text-foreground text-sm"
+                    className="chirp-icon-button"
                   >
-                    ✕
+                    <X size={18} />
                   </button>
                 </div>
 
-                <div className="py-6 space-y-4 text-center">
-                  <h1 className="text-base font-bold text-foreground">Community</h1>
-
-                  <p className="text-xs text-foreground leading-relaxed max-w-xs mx-auto">
-                    Follow Chirp and stay connected with the community.
-                  </p>
-
-                  <div className="pt-2 flex justify-center">
-                    <a
-                      href="https://www.instagram.com/chirp_chat/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Follow Chirp on Instagram"
-                      className="inline-flex items-center justify-center p-3.5 rounded-2xl bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 hover:opacity-90 transition active:scale-95 shadow-lg shadow-rose-900/30 group"
-                      title="Follow Chirp on Instagram"
-                    >
-                      <svg
-                        className="w-7 h-7 text-foreground"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-                        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                        <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-                      </svg>
-                    </a>
-                  </div>
+                <div className="py-4">
+                  <a
+                    href="https://www.instagram.com/chirp_chat/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Follow Chirp on Instagram"
+                    className="chirp-button chirp-button-outline"
+                    title="Follow Chirp on Instagram"
+                  >
+                    Follow Chirp on Instagram
+                  </a>
                 </div>
 
                 <div className="pt-3 border-t border-chirp-line shrink-0">
@@ -330,19 +307,16 @@ export default function AppSidebar({
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-account-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
           onClick={() => setShowConfirmDelete(false)}
         >
           <div
-            className="w-full max-w-sm bg-chirp-panel border border-red-900/80 rounded-3xl p-6 shadow-2xl text-foreground"
+            className="chirp-card w-full max-w-sm p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-3 pb-3 border-b border-chirp-line">
-              <span className="text-2xl">⚠️</span>
-              <div>
-                <h3 id="delete-account-modal-title" className="text-base font-bold text-foreground">Delete your account?</h3>
-                <p className="text-[11px] text-rose-700">This action cannot be undone.</p>
-              </div>
+            <div className="pb-3 border-b border-chirp-line">
+              <h3 id="delete-account-modal-title" className="text-base font-bold text-foreground">Delete your account?</h3>
+              <p className="text-[11px] text-chirp-error">This action cannot be undone.</p>
             </div>
 
             <div className="py-4 text-xs text-foreground space-y-2 leading-relaxed">
@@ -363,7 +337,7 @@ export default function AppSidebar({
               <button
                 type="button"
                 onClick={() => setShowConfirmDelete(false)}
-                className="flex-1 py-2.5 rounded-xl bg-chirp-subtle hover:bg-chirp-tint text-xs font-semibold text-foreground transition"
+                className="chirp-button chirp-button-outline flex-1"
               >
                 Cancel
               </button>
@@ -374,7 +348,7 @@ export default function AppSidebar({
                   setShowSettingsModal(false);
                   onDeleteAccount?.();
                 }}
-                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-semibold text-white shadow-lg shadow-red-600/30 transition"
+                className="chirp-button chirp-button-danger flex-1"
               >
                 Delete Account
               </button>

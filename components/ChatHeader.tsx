@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ArrowLeft, Ellipsis, Flag, ShieldBan, SkipForward, UserRound, Video, X } from "lucide-react";
+import ThemeToggle from "./ThemeToggle";
 
 type ChatHeaderProps = {
   status?: "online" | "offline" | "connecting" | "disconnected";
@@ -47,6 +48,7 @@ export default function ChatHeader({
         </div>
       </div>
       <div className="chirp-chat-actions">
+        <ThemeToggle className="chirp-chat-theme-toggle" />
         {onStartVideoCall && (
           <button type="button" className="chirp-icon-button" onClick={onStartVideoCall}
             disabled={isVideoCallDisabled || isVideoCallActive || status === "disconnected"}

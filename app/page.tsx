@@ -10,13 +10,14 @@ import ProfileSetup from "@/components/ProfileSetup";
 import UserProfileModal from "@/components/UserProfileModal";
 import ReportModal from "@/components/ReportModal";
 import AppHeader from "@/components/AppHeader";
+import ThemeToggle from "@/components/ThemeToggle";
 import AppSidebar from "@/components/AppSidebar";
 import EditProfileModal, { UserProfile } from "@/components/EditProfileModal";
 import { AppNotification } from "@/components/NotificationDropdown";
 import AiSuggestions from "@/components/AiSuggestions";
 import MatchWorkspace from "@/components/MatchWorkspace";
 import Image from "next/image";
-import { ArrowLeft, Inbox, MessageCircle, Search, UserRound, UserRoundMinus, UsersRound, Video } from "lucide-react";
+import { ArrowLeft, Search, UserRound, UserRoundMinus, Video } from "lucide-react";
 import type { SidebarTab } from "@/components/AppNav";
 import SearchFriendsView from "@/components/SearchFriendsView";
 import DiscoverPeopleView from "@/components/DiscoverPeopleView";
@@ -3659,7 +3660,7 @@ export default function Home() {
         <div className="chirp-loading" role="status">
           <Image src="/chirp-logo.svg" alt="" width={52} height={52} />
           <h1>Chirp</h1>
-          <p>{isDeletingAccount ? "Closing your account..." : "Connecting you to the world..."}</p>
+          <p>{isDeletingAccount ? "Closing your account..." : "Connecting..."}</p>
         </div>
       </main>
     );
@@ -3672,35 +3673,30 @@ export default function Home() {
   if (isAccountDeleted || !profileCompleted) {
     return (
       <main className="chirp-entry chirp-profile-entry">
-        <div className="chirp-profile-layout">
-          <div className="chirp-profile-art" aria-hidden="true">
-            <Image src="/chirp-conversation.webp" alt="" width={680} height={510} loading="eager" sizes="(max-width: 680px) 1px, 420px" />
-          </div>
-          <ProfileSetup
-            userId={userId}
-            onComplete={(savedProfile) => {
-              const assignedUserId = savedProfile.userId || userId;
-              if (assignedUserId) {
-                setUserId(assignedUserId);
-                userIdRef.current = assignedUserId;
-              }
-              isAccountDeletedRef.current = false;
-              setIsAccountDeleted(false);
-              setCurrentUserProfile((prev) => ({
-                id: assignedUserId || prev?.id || "",
-                username: savedProfile.username,
-                age: savedProfile.age,
-                gender: savedProfile.gender,
-                avatar: savedProfile.avatar,
-                language: prev?.language || language,
-                interests: prev?.interests || interests,
-                goal: prev?.goal || goal,
-              }));
-              setProfileCompleted(true);
-              navigateTo("matching");
-            }}
-          />
-        </div>
+        <ProfileSetup
+          userId={userId}
+          onComplete={(savedProfile) => {
+            const assignedUserId = savedProfile.userId || userId;
+            if (assignedUserId) {
+              setUserId(assignedUserId);
+              userIdRef.current = assignedUserId;
+            }
+            isAccountDeletedRef.current = false;
+            setIsAccountDeleted(false);
+            setCurrentUserProfile((prev) => ({
+              id: assignedUserId || prev?.id || "",
+              username: savedProfile.username,
+              age: savedProfile.age,
+              gender: savedProfile.gender,
+              avatar: savedProfile.avatar,
+              language: prev?.language || language,
+              interests: prev?.interests || interests,
+              goal: prev?.goal || goal,
+            }));
+            setProfileCompleted(true);
+            navigateTo("matching");
+          }}
+        />
       </main>
     );
   }
@@ -3710,9 +3706,8 @@ export default function Home() {
   // ==========================================
 
   const notificationBanner = notification && (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-chirp-panel border border-chirp-line px-4 py-2.5 text-xs font-semibold text-foreground shadow-2xl flex items-center gap-2 animate-bounce backdrop-blur-md">
-      <span>💬</span>
-      <span>{notification}</span>
+    <div role="status" className="chirp-card fixed top-4 left-1/2 z-50 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 px-4 py-3 text-sm">
+      {notification}
     </div>
   );
 
@@ -3907,6 +3902,7 @@ export default function Home() {
                   </div>
                 </div>
                 <div className="chirp-chat-actions">
+                  <ThemeToggle className="chirp-chat-theme-toggle" />
                   <button type="button" className="chirp-icon-button" onClick={friendVideoCall.startCall}
                     disabled={friendVideoCall.callState !== "idle" || !selectedFriend?.isOnline}
                     aria-label="Start video call" title={!selectedFriend?.isOnline ? "Friend is offline" : "Start video call"}>
@@ -3982,7 +3978,6 @@ export default function Home() {
               <div className="chirp-workspace-inner">
                 <header className="chirp-page-intro">
                   <h1>Friends &amp; Connections</h1>
-                  <p>Pick up a private conversation or respond to requests.</p>
                 </header>
                 {friendsError && <p className="chirp-directory-error" role="alert">{friendsError}</p>}
                 <div className="chirp-friends-grid">
@@ -3997,10 +3992,9 @@ export default function Home() {
                         </div>
                       )}
                     </div>
-                    {friendsLoading ? <p className="chirp-empty-state" role="status">Loading friends?</p>
+                    {friendsLoading ? <p className="chirp-empty-state" role="status">Loading friends...</p>
                       : filteredFriends.length === 0 ? (
                         <div className="chirp-empty-state">
-                          <span className="chirp-icon-tile"><UsersRound size={22} /></span>
                           <h3>{searchQuery ? "No matching friends" : "No friends yet"}</h3>
                           {!searchQuery && <button type="button" className="chirp-button chirp-button-outline" onClick={openDiscover}>Discover People</button>}
                         </div>
@@ -4013,8 +4007,8 @@ export default function Home() {
                                 <strong>{item.friend.username || "Anonymous"}</strong>
                                 <small>{item.friend.isOnline ? "Online" : item.friend.lastSeenAt ? `Last seen ${formatLastSeen(item.friend.lastSeenAt)}` : "Offline"}</small>
                               </div>
-                              <button type="button" className="chirp-button chirp-button-accent" onClick={() => openFriendChat(item)}>
-                                <MessageCircle size={16} /> Chat
+                              <button type="button" className="chirp-button chirp-button-outline" onClick={() => openFriendChat(item)}>
+                                Chat
                               </button>
                               <button type="button" className="chirp-icon-button chirp-remove-friend" title="Remove friend"
                                 aria-label={`Remove ${item.friend.username || "friend"}`} onClick={() => removeFriend(item.friend.id)}>
@@ -4029,7 +4023,6 @@ export default function Home() {
                     <div className="chirp-list-heading"><h2>Friend requests <span>{friendRequests.length}</span></h2></div>
                     {friendRequests.length === 0 ? (
                       <div className="chirp-empty-state">
-                        <span className="chirp-icon-tile chirp-icon-mint"><Inbox size={21} /></span>
                         <p>No pending friend requests.</p>
                       </div>
                     ) : (

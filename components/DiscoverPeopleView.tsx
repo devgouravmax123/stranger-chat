@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { CANONICAL_INTERESTS } from "@/lib/interests";
 import { BACKEND_URL } from "@/lib/api-config";
-import { Search, SlidersHorizontal, UserRound, UsersRound } from "lucide-react";
+import { Search, UserRound } from "lucide-react";
 
 export type DiscoverUserResult = {
   id: string;
@@ -213,7 +213,6 @@ export default function DiscoverPeopleView({
       <div className="chirp-workspace-inner">
         <header className="chirp-page-intro">
           <h1>Discover People</h1>
-          <p>Browse profiles and connect over shared interests.</p>
         </header>
 
         <section className="chirp-card chirp-directory-tools" aria-label="Search and filters">
@@ -231,7 +230,7 @@ export default function DiscoverPeopleView({
             </select>
             <button type="button" className="chirp-button chirp-button-outline" aria-expanded={showFilterDrawer}
               aria-controls="directory-interests" onClick={() => setShowFilterDrawer(!showFilterDrawer)}>
-              <SlidersHorizontal size={16} /> Interests{selectedInterests.length > 0 ? ` (${selectedInterests.length})` : ""}
+              Interests{selectedInterests.length > 0 ? ` (${selectedInterests.length})` : ""}
             </button>
             {hasActiveFilters && <button type="button" className="chirp-text-button" onClick={handleClearFilters}>Clear Filters</button>}
           </div>
@@ -241,7 +240,7 @@ export default function DiscoverPeopleView({
               <div>
                 {AVAILABLE_INTERESTS.map((interest) => (
                   <button key={interest} type="button" aria-pressed={selectedInterests.includes(interest)} onClick={() => toggleInterest(interest)}>
-                    #{interest}
+                    {interest}
                   </button>
                 ))}
               </div>
@@ -252,26 +251,28 @@ export default function DiscoverPeopleView({
         {errorMessage ? (
           <p className="chirp-directory-error" role="alert">{errorMessage}</p>
         ) : isLoading ? (
-          <p className="chirp-empty-state" role="status">Loading people?</p>
+          <p className="chirp-empty-state" role="status">Loading people...</p>
         ) : users.length === 0 ? (
           <div className="chirp-empty-state">
-            <span className="chirp-icon-tile"><UsersRound size={22} /></span>
             <h2>No people found</h2>
             <p>Try a different username or clear your filters.</p>
           </div>
         ) : (
           <section className="chirp-directory-results" aria-labelledby="directory-heading">
             <h2 id="directory-heading">Members <span>{users.length}</span></h2>
-            <div className="chirp-member-grid">
+            <div className="chirp-card chirp-member-list">
               {users.map((user) => {
                 const isSending = !!sendingRequestIds[user.id];
                 return (
-                  <article key={user.id} className="chirp-card chirp-member">
+                  <article key={user.id} className="chirp-member">
                     <div className="chirp-member-details">
                       <span className="chirp-avatar" aria-hidden="true">{user.avatar || <UserRound size={23} />}</span>
                       <div>
                         <h3>{user.username || "Anonymous"}</h3>
-                        <p>{[user.age && `Age ${user.age}`, user.language].filter(Boolean).join(" ? ")}</p>
+                        <p className="chirp-member-meta">
+                          {user.age && <span>Age {user.age}</span>}
+                          {user.language && <span>{user.language}</span>}
+                        </p>
                       </div>
                       {user.isOnline && <span className="chirp-online">Online</span>}
                     </div>
@@ -282,20 +283,20 @@ export default function DiscoverPeopleView({
                       </div>
                     )}
                     <footer>
-                      <button type="button" className="chirp-button chirp-button-outline" onClick={() => onOpenProfile(user.id)}>View Profile</button>
+                      <button type="button" className="chirp-button chirp-button-quiet" onClick={() => onOpenProfile(user.id)}>View Profile</button>
                       {user.relationshipStatus === "friends" ? (
-                        <button type="button" className="chirp-button chirp-button-accent" onClick={() => onOpenPrivateChat(user)}>Chat</button>
+                        <button type="button" className="chirp-button chirp-button-outline" onClick={() => onOpenPrivateChat(user)}>Chat</button>
                       ) : user.relationshipStatus === "pending_sent" ? (
                         <button type="button" className="chirp-relationship" disabled>Request Sent</button>
                       ) : user.relationshipStatus === "pending_received" && user.incomingRequestId ? (
-                        <button type="button" className="chirp-button chirp-button-accent" disabled={isSending}
+                        <button type="button" className="chirp-button chirp-button-outline" disabled={isSending}
                           onClick={() => handleAcceptIncoming(user.id, user.incomingRequestId!)}>Accept</button>
                       ) : user.relationshipStatus === "blocked" ? (
                         <span className="chirp-relationship">Blocked</span>
                       ) : (
-                        <button type="button" className="chirp-button chirp-button-accent" disabled={isSending}
+                        <button type="button" className="chirp-button chirp-button-outline" disabled={isSending}
                           onClick={() => handleSendFriendRequest(user.id)}>
-                          {isSending ? "Sending?" : "Add Friend"}
+                          {isSending ? "Sending..." : "Add Friend"}
                         </button>
                       )}
                     </footer>

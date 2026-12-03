@@ -1,5 +1,7 @@
 "use client";
 
+import { MessageCircle, Mic, MicOff, PhoneOff, UserRound, Video, VideoOff, X } from "lucide-react";
+
 import React, { useEffect, useRef, useState } from "react";
 import { ConnectionFailureInfo } from "@/hooks/useVideoCall";
 
@@ -220,20 +222,16 @@ export default function VideoCallOverlay({
               {isConnecting ? (
                 <div className="flex flex-col items-center gap-3 animate-fadeIn">
                   <div className="relative flex h-16 w-16 items-center justify-center rounded-3xl bg-indigo-600/20 border border-indigo-500/40 text-3xl shadow-lg shadow-indigo-600/20">
-                    <span>📹</span>
                     <div className="animate-spin absolute -inset-1.5 rounded-3xl border-2 border-indigo-400 border-t-transparent" />
                   </div>
                   <p className="text-sm font-semibold text-white tracking-wide mt-1">
                     Connecting video & audio...
                   </p>
-                  <p className="text-xs text-zinc-400">
-                    Establishing direct peer-to-peer connection
-                  </p>
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-2.5 animate-fadeIn">
                   <div className="h-20 w-20 rounded-3xl bg-zinc-800/90 border border-zinc-700/70 flex items-center justify-center text-4xl shadow-xl">
-                    {strangerAvatar || "👤"}
+                    {strangerAvatar || <UserRound size={32} aria-hidden="true" />}
                   </div>
                   <p className="text-sm font-bold text-white">
                     {strangerUsername || "Stranger"}
@@ -252,11 +250,7 @@ export default function VideoCallOverlay({
           {connectionFailure?.failed && (
             <div className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
               <div className="w-full max-w-sm rounded-3xl bg-zinc-900/95 border border-zinc-700/80 p-6 shadow-2xl text-center relative overflow-hidden">
-                <div className="absolute -top-10 -left-10 w-32 h-32 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
 
-                <div className="relative mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-zinc-800/90 border border-zinc-700/80 text-3xl text-zinc-300 shadow-lg">
-                  <span>📡</span>
-                </div>
 
                 <h2 className="text-base font-bold text-white tracking-tight">
                   {connectionFailure.message}
@@ -271,9 +265,8 @@ export default function VideoCallOverlay({
                       type="button"
                       onClick={handleRetryClick}
                       disabled={isRetryCoolingDown}
-                      className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/25 transition active:scale-95 flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full py-2.5 px-4 rounded-xl bg-chirp-action hover:bg-chirp-action-hover text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      <span>🔄</span>
                       <span>{isRetryCoolingDown ? "Please wait..." : "Try Again"}</span>
                     </button>
                   )}
@@ -284,9 +277,8 @@ export default function VideoCallOverlay({
                       if (onDismissFailure) onDismissFailure();
                       onEndCall();
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-zinc-700/60 text-xs font-semibold transition active:scale-95 flex items-center justify-center gap-1.5"
+                    className="w-full py-2.5 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-zinc-700/60 text-xs font-semibold transition flex items-center justify-center gap-1.5"
                   >
-                    <span>💬</span>
                     <span>Back to Chat</span>
                   </button>
                 </div>
@@ -297,7 +289,7 @@ export default function VideoCallOverlay({
           {/* ==========================================
               FLOATING LOCAL VIDEO PREVIEW (PiP)
               ========================================== */}
-          <div className="absolute top-4 right-4 w-28 h-36 sm:w-36 sm:h-48 rounded-2xl overflow-hidden shadow-2xl border-2 border-zinc-700/80 bg-zinc-900 z-20 transition-all hover:scale-105">
+          <div className="absolute top-4 right-4 w-28 h-36 sm:w-36 sm:h-48 rounded-2xl overflow-hidden shadow-2xl border-2 border-zinc-700/80 bg-zinc-900 z-20">
             <video
               ref={localVideoRef}
               autoPlay
@@ -309,14 +301,12 @@ export default function VideoCallOverlay({
             />
             {isCameraOff && (
               <div className="absolute inset-0 bg-zinc-900 flex flex-col items-center justify-center p-2 text-center">
-                <span className="text-2xl">📷</span>
                 <span className="text-[10px] text-zinc-400 mt-1.5 font-medium">Camera off</span>
               </div>
             )}
             {/* Audio muted indicator on preview */}
             {isMicMuted && (
               <div className="absolute top-2 left-2 bg-rose-600/90 text-white rounded-md px-1.5 py-0.5 text-[10px] font-semibold flex items-center gap-1 shadow-md">
-                <span>🔇</span>
                 <span className="text-[9px]">Muted</span>
               </div>
             )}
@@ -330,10 +320,10 @@ export default function VideoCallOverlay({
             <span
               className={`h-2.5 w-2.5 rounded-full ${
                 callState === "connected"
-                  ? "bg-emerald-400 animate-pulse"
+                  ? "bg-emerald-400"
                   : connectionFailure?.failed
                   ? "bg-rose-400"
-                  : "bg-amber-400 animate-ping"
+                  : "bg-amber-400"
               }`}
             />
             <span>
@@ -350,18 +340,16 @@ export default function VideoCallOverlay({
             <button
               type="button"
               onClick={handleEnableAudio}
-              className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs shadow-2xl animate-bounce cursor-pointer transition active:scale-95"
+              className="absolute bottom-24 left-1/2 z-30 -translate-x-1/2 min-h-11 rounded-lg bg-amber-500 px-4 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-400"
               title="Click to enable remote audio"
             >
-              <span className="text-sm">🔊</span>
-              <span>Tap to enable audio</span>
+              <span>Enable audio</span>
             </button>
           )}
 
           {/* Remote Audio Playback Warning */}
           {audioPlaybackError && !isConnecting && !connectionFailure?.failed && (
             <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 max-w-sm px-3.5 py-2 rounded-xl bg-zinc-900/95 border border-amber-500/60 text-amber-200 text-xs font-medium shadow-xl flex items-center gap-2 text-center backdrop-blur-md animate-fadeIn">
-              <span className="text-sm shrink-0">⚠️</span>
               <span>Unable to play the remote audio. Check your browser audio settings and try again.</span>
             </div>
           )}
@@ -370,20 +358,20 @@ export default function VideoCallOverlay({
         {/* ==========================================
             FLOATING VIDEO CONTROLS BAR
             ========================================== */}
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-zinc-900/90 border border-zinc-700/80 shadow-2xl backdrop-blur-md max-w-[calc(100vw-24px)] overflow-x-auto">
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-zinc-900 border border-zinc-700 w-max max-w-[calc(100%-24px)] overflow-x-auto">
           {/* Mic Toggle */}
           <button
             type="button"
             onClick={onToggleMute}
             aria-label={isMicMuted ? "Unmute microphone" : "Mute microphone"}
-            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-bold border transition active:scale-95 shadow-sm shrink-0 ${
+            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-11 rounded-lg text-sm font-medium border transition-colors shrink-0 ${
               isMicMuted
                 ? "bg-rose-950/80 border-rose-800 text-rose-300 hover:bg-rose-900"
                 : "bg-zinc-800/90 border-zinc-700 text-zinc-200 hover:bg-zinc-700 hover:text-white"
             }`}
             title={isMicMuted ? "Unmute microphone" : "Mute microphone"}
           >
-            <span className="text-sm">{isMicMuted ? "🔇" : "🎤"}</span>
+            {isMicMuted ? <MicOff size={18} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
             <span className="hidden sm:inline">{isMicMuted ? "Muted" : "Mute"}</span>
           </button>
 
@@ -392,14 +380,14 @@ export default function VideoCallOverlay({
             type="button"
             onClick={onToggleCamera}
             aria-label={isCameraOff ? "Turn camera on" : "Turn camera off"}
-            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-bold border transition active:scale-95 shadow-sm shrink-0 ${
+            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-11 rounded-lg text-sm font-medium border transition-colors shrink-0 ${
               isCameraOff
                 ? "bg-rose-950/80 border-rose-800 text-rose-300 hover:bg-rose-900"
                 : "bg-zinc-800/90 border-zinc-700 text-zinc-200 hover:bg-zinc-700 hover:text-white"
             }`}
             title={isCameraOff ? "Turn camera on" : "Turn camera off"}
           >
-            <span className="text-sm">{isCameraOff ? "🚫" : "📹"}</span>
+            {isCameraOff ? <VideoOff size={18} aria-hidden="true" /> : <Video size={18} aria-hidden="true" />}
             <span className="hidden sm:inline">{isCameraOff ? "Camera Off" : "Camera On"}</span>
           </button>
 
@@ -408,17 +396,17 @@ export default function VideoCallOverlay({
             type="button"
             onClick={onToggleChat}
             aria-label={isChatOpen ? "Close text chat" : "Open text chat"}
-            className={`relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-bold border transition active:scale-95 shadow-sm shrink-0 ${
+            className={`relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-11 rounded-lg text-sm font-medium border transition-colors shrink-0 ${
               isChatOpen
-                ? "bg-indigo-600 border-indigo-500 text-white shadow-indigo-600/30"
+                ? "bg-indigo-600 border-indigo-500 text-white"
                 : "bg-zinc-800/90 border-zinc-700 text-zinc-200 hover:bg-zinc-700 hover:text-white"
             }`}
             title={isChatOpen ? "Hide chat panel" : "Open chat panel"}
           >
-            <span className="text-sm">💬</span>
+            <MessageCircle size={18} aria-hidden="true" />
             <span className="hidden sm:inline">Chat</span>
             {unreadChatCount > 0 && !isChatOpen && (
-              <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold shadow-sm animate-bounce">
+              <span className="absolute -top-1 -right-1 px-1 py-0.5 rounded-full bg-rose-700 text-white text-[10px] font-semibold shadow-sm">
                 {unreadChatCount}
               </span>
             )}
@@ -429,12 +417,11 @@ export default function VideoCallOverlay({
             type="button"
             onClick={onEndCall}
             aria-label="End video call"
-            className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white text-xs font-bold shadow-lg shadow-rose-600/30 transition active:scale-95 shrink-0"
+            className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 min-h-11 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-sm font-medium transition-colors shrink-0"
             title="End video call and return to text chat"
           >
-            <span className="text-sm">📞</span>
-            <span className="hidden xs:inline">End Call</span>
-            <span className="xs:hidden">End</span>
+            <PhoneOff size={18} aria-hidden="true" />
+            <span>End call</span>
           </button>
         </div>
       </div>
@@ -450,7 +437,6 @@ export default function VideoCallOverlay({
           {/* Drawer Header */}
           <div className="px-4 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-sm">💬</span>
               <h2 className="text-xs font-bold text-white truncate">
                 {strangerUsername ? `${strangerUsername} Chat` : "Stranger Chat"}
               </h2>
@@ -458,10 +444,11 @@ export default function VideoCallOverlay({
             <button
               type="button"
               onClick={onToggleChat}
-              className="h-7 w-7 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center justify-center text-xs font-bold transition active:scale-95"
+              className="h-10 w-10 rounded-lg hover:bg-zinc-800 text-zinc-300 hover:text-white grid place-items-center transition-colors"
+              aria-label="Close chat panel"
               title="Close chat panel (keep video active)"
             >
-              ✕
+              <X size={18} />
             </button>
           </div>
 

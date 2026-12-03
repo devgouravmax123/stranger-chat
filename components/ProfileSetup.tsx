@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { BACKEND_URL } from "@/lib/api-config";
 import { syncIdentityKeyLifecycle } from "@/lib/crypto";
+import ThemeToggle from "./ThemeToggle";
 
 type ProfileSetupProps = {
   userId?: string | null;
@@ -271,51 +272,39 @@ export default function ProfileSetup({
       {/* ====================================== */}
       {/* BRAND & HEADER */}
       {/* ====================================== */}
-      <div className="text-center">
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">
-          Chi<span className="text-chirp-accent">rp</span>
-        </h1>
-        <h2 className="text-2xl font-bold text-foreground tracking-tight mt-3">
-          Create Your Profile
-        </h2>
-        <p className="text-sm text-chirp-muted mt-2">
-          Choose an avatar and handle to start chatting.
-        </p>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Create your profile</h1>
+        <ThemeToggle />
       </div>
 
       {/* ====================================== */}
       {/* AVATAR SELECTOR */}
       {/* ====================================== */}
-      <div className="mt-5">
-        <label className="block text-xs font-semibold uppercase tracking-wider text-chirp-muted mb-2.5 text-center">
-          Choose your avatar
-        </label>
+      <fieldset className="mt-5">
+        <legend className="mb-2 text-sm font-medium">Avatar</legend>
 
-        <div className="flex justify-center gap-2 sm:gap-2.5 flex-wrap">
+        <div className="flex gap-1.5 flex-wrap">
           {avatars.map((item) => (
             <button
               key={item}
               type="button"
               onClick={() => setAvatar(item)}
               disabled={saving}
-              className={`w-12 h-12 rounded-2xl text-2xl flex items-center justify-center transition ${
-                avatar === item
-                  ? "border-2 border-indigo-500 bg-indigo-600/20 scale-110 shadow-md shadow-indigo-500/30"
-                  : "border border-chirp-line bg-background hover:border-chirp-line opacity-80 hover:opacity-100"
-              } disabled:opacity-50`}
+              className="chirp-avatar-option"
+              aria-pressed={avatar === item}
               title={`Choose ${item}`}
             >
               {item}
             </button>
           ))}
         </div>
-      </div>
+      </fieldset>
 
       {/* ====================================== */}
       {/* USERNAME */}
       {/* ====================================== */}
       <div className="mt-5">
-        <label htmlFor="profile-username" className="block text-xs font-semibold uppercase tracking-wider text-chirp-muted mb-1.5">
+        <label htmlFor="profile-username" className="block text-sm font-medium mb-2">
           Username
         </label>
         <input
@@ -326,7 +315,7 @@ export default function ProfileSetup({
           placeholder="e.g. Alex_Code"
           maxLength={20}
           disabled={saving}
-          className="w-full rounded-xl bg-background border border-chirp-line px-4 py-3 text-sm text-foreground placeholder-chirp-muted outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition disabled:opacity-50"
+          className="chirp-select w-full"
         />
         <p className="text-[11px] text-chirp-muted mt-1">
           3–20 characters, letters and numbers
@@ -338,7 +327,7 @@ export default function ProfileSetup({
       {/* ====================================== */}
       <div className="grid grid-cols-2 gap-3 mt-4">
         <div>
-          <label htmlFor="profile-age" className="block text-xs font-semibold uppercase tracking-wider text-chirp-muted mb-1.5">
+          <label htmlFor="profile-age" className="block text-sm font-medium mb-2">
             Age
           </label>
           <input
@@ -350,12 +339,12 @@ export default function ProfileSetup({
             min={13}
             max={100}
             disabled={saving}
-            className="w-full rounded-xl bg-background border border-chirp-line px-4 py-3 text-sm text-foreground placeholder-chirp-muted outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition disabled:opacity-50"
+            className="chirp-select w-full"
           />
         </div>
 
         <div>
-          <label htmlFor="profile-gender" className="block text-xs font-semibold uppercase tracking-wider text-chirp-muted mb-1.5">
+          <label htmlFor="profile-gender" className="block text-sm font-medium mb-2">
             Gender
           </label>
           <select
@@ -364,7 +353,7 @@ export default function ProfileSetup({
             value={gender}
             onChange={(event) => setGender(event.target.value)}
             disabled={saving}
-            className="w-full rounded-xl bg-background border border-chirp-line px-3 py-3 text-sm text-foreground outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition disabled:opacity-50"
+            className="chirp-select w-full"
           >
             <option value="" className="bg-chirp-panel text-chirp-muted">Select...</option>
             <option value="male" className="bg-chirp-panel text-foreground">Male</option>
@@ -382,10 +371,9 @@ export default function ProfileSetup({
         <div
           role="alert"
           aria-live="assertive"
-          className="mt-4 rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 flex items-center justify-center gap-2"
+          className="mt-4 rounded-xl bg-chirp-error-surface border border-chirp-error-line px-4 py-2.5 flex items-center justify-center gap-2"
         >
-          <span>⚠️</span>
-          <p className="text-xs text-rose-700 font-medium">
+          <p className="text-xs text-chirp-error font-medium">
             {error}
           </p>
         </div>
@@ -398,7 +386,7 @@ export default function ProfileSetup({
         type="button"
         onClick={handleSubmit}
         disabled={saving}
-        className="mt-6 w-full bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white px-6 py-3.5 rounded-xl font-bold text-sm transition shadow-lg shadow-indigo-600/30 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99] flex items-center justify-center gap-2"
+        className="chirp-button chirp-button-accent mt-6 w-full"
       >
         {saving ? (
           <>

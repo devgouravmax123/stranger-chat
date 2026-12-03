@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Bell, PanelLeft, UserRound } from "lucide-react";
 import AppNav, { type SidebarTab } from "./AppNav";
 import NotificationDropdown, { type AppNotification } from "./NotificationDropdown";
+import ThemeToggle from "./ThemeToggle";
 
 type AppHeaderProps = {
   onToggleSidebar: () => void;
@@ -50,6 +51,7 @@ export default function AppHeader({
       </div>
       {!sidebarOpen && <AppNav activeTab={activeTab} onSelectTab={onSelectTab} pendingRequests={pendingRequests} layout="header" />}
       <div className="chirp-header-actions">
+        <ThemeToggle />
         <div className="chirp-notification-anchor">
           <button
             type="button"

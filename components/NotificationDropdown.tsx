@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Bell, MessageCircle, UserRoundPlus, UsersRound } from "lucide-react";
+import { MessageCircle, UserRoundPlus, UsersRound } from "lucide-react";
 
 export type AppNotification = {
   id: string;
@@ -61,9 +61,7 @@ export default function NotificationDropdown({
       </header>
       {notifications.length === 0 ? (
         <div className="chirp-notification-empty">
-          <span className="chirp-icon-tile"><Bell size={20} /></span>
           <strong>No notifications yet</strong>
-          <p>Friend requests and messages will appear here.</p>
         </div>
       ) : (
         <ul>
@@ -76,7 +74,7 @@ export default function NotificationDropdown({
                   if (!notification.isRead) onMarkAsRead(notification.id);
                   onSelectNotification(notification);
                 }}>
-                  <span className="chirp-icon-tile" aria-hidden="true"><Icon size={17} /></span>
+                  <Icon size={17} className="chirp-notification-icon" aria-hidden="true" />
                   <span className="chirp-notification-copy">
                     <strong>{notification.title}</strong>
                     <small>{notification.body}</small>

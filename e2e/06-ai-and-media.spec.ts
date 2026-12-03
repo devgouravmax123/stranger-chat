@@ -52,8 +52,8 @@ test.describe('G & H. AI Suggestions, Media Attachments & Voice Recorder', () =>
     await expect(pageA.getByText('Hey there!')).toBeVisible();
     await expect(pageA.getByText('How is your day going?')).toBeVisible();
 
-    // 1. AI Suggestions: Click "Refresh ideas" button
-    const aiBtn = pageA.locator('button:has-text("Refresh ideas")');
+    // 1. AI Suggestions: Request ideas
+    const aiBtn = pageA.getByRole('button', { name: 'Get ideas' });
     await expect(aiBtn).toBeVisible({ timeout: 10000 });
     await aiBtn.click();
 

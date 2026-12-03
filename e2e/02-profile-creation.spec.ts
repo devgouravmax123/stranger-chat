@@ -80,7 +80,7 @@ test.describe('B. Profile Creation & Validation Flow', () => {
 
     // 1. MAIN SCREEN: Change Language, Interest, Goal and click Save Preferences
     await page.locator('select#pref-language').selectOption('Spanish');
-    await page.getByRole('button', { name: '#Gaming' }).click();
+    await page.getByRole('button', { name: 'Gaming', exact: true }).click();
     await page.locator('select#pref-goal').selectOption('friendship');
 
     const savePreferencesBtn = page.getByRole('button', { name: /Save Preferences/i });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BACKEND_URL } from "@/lib/api-config";
 
@@ -222,26 +222,17 @@ export default function AiSuggestions({
   };
 
   return (
-    <div className="border-t border-chirp-line bg-chirp-panel px-3 py-2 text-xs backdrop-blur-md transition-all duration-200">
+    <div className="border-t border-chirp-line bg-chirp-panel px-3 py-2 text-xs">
       {/* Top action bar */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <Sparkles size={15} className="text-chirp-accent" aria-hidden="true" />
-          <span className="font-medium text-chirp-muted truncate">Conversation ideas</span>
-        </div>
+        <span className="font-medium text-chirp-muted">Conversation ideas</span>
 
         <div className="flex items-center gap-2 shrink-0">
-          {cooldownSeconds > 0 && (
-            <span className="text-[11px] font-mono font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-800/50">
-              ⏳ {cooldownSeconds}s
-            </span>
-          )}
-
           <button
             type="button"
             onClick={handleFetchSuggestions}
             disabled={isLoading || cooldownSeconds > 0 || disabled}
-            className="flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1 font-semibold text-chirp-accent transition hover:bg-chirp-tint active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 shrink-0"
+            className="chirp-text-button flex items-center gap-2"
             title={
               cooldownSeconds > 0
                 ? `Wait ${cooldownSeconds}s`
@@ -251,15 +242,12 @@ export default function AiSuggestions({
             {isLoading ? (
               <>
                 <span className="h-3 w-3 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
-                <span className="hidden xs:inline">Generating...</span>
+                <span>Generating...</span>
               </>
             ) : cooldownSeconds > 0 ? (
               <span>Wait {cooldownSeconds}s</span>
             ) : (
-              <>
-                <span className="hidden xs:inline">Refresh ideas</span>
-                <span className="xs:hidden">Ideas</span>
-              </>
+              <span>{suggestions.length ? "Refresh ideas" : "Get ideas"}</span>
             )}
           </button>
 
@@ -270,8 +258,9 @@ export default function AiSuggestions({
               className="rounded-md p-1 text-chirp-muted hover:bg-chirp-subtle hover:text-foreground"
               title={isExpanded ? "Collapse suggestions" : "Expand suggestions"}
               aria-label="Toggle suggestions"
+              aria-expanded={isExpanded}
             >
-              {isExpanded ? "▲" : "▼"}
+              {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
           )}
         </div>
@@ -280,51 +269,45 @@ export default function AiSuggestions({
       {/* Info message: e.g. "Start chatting first..." or "Chat a little more..." */}
       {infoMessage && (
         <div className="mt-2 flex items-center justify-between rounded-lg bg-chirp-tint border border-chirp-line px-2.5 py-1.5 text-[11px] text-chirp-accent animate-fadeIn">
-          <span>💬 {infoMessage}</span>
+          <span>{infoMessage}</span>
           <button
             type="button"
             onClick={() => setInfoMessage(null)}
-            className="ml-2 font-bold text-chirp-accent hover:text-indigo-200"
+            className="chirp-icon-button" aria-label="Dismiss message"
           >
-            ✕
+            <X size={16} />
           </button>
         </div>
       )}
 
       {/* Error message: e.g. "Couldn't generate suggestions right now. Please try again." */}
       {errorMessage && (
-        <div className="mt-2 flex items-center justify-between rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1.5 text-[11px] text-rose-700 animate-fadeIn">
-          <span>⚠️ {errorMessage}</span>
+        <div className="mt-2 flex items-center justify-between rounded-lg bg-chirp-error-surface border border-chirp-error-line px-2.5 py-1.5 text-[11px] text-chirp-error animate-fadeIn">
+          <span>{errorMessage}</span>
           <button
             type="button"
             onClick={() => setErrorMessage(null)}
-            className="ml-2 font-bold text-rose-700 hover:text-red-200"
+            className="chirp-icon-button" aria-label="Dismiss error"
           >
-            ✕
+            <X size={16} />
           </button>
         </div>
       )}
 
       {/* Suggestions List */}
       {isExpanded && suggestions.length > 0 && (
-        <div className="mt-2 space-y-1.5 animate-fadeIn">
-          <p className="text-[10px] uppercase tracking-wider text-chirp-muted font-semibold px-0.5">
-            Conversation ideas (click to use):
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+        <div className="mt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {suggestions.map((item, index) => (
               <button
                 key={index}
                 type="button"
                 onClick={() => handleSuggestionClick(item)}
                 disabled={disabled}
-                className="group relative flex items-start gap-1.5 rounded-xl border border-chirp-line bg-chirp-subtle p-2.5 text-left text-xs text-foreground shadow-sm transition hover:border-indigo-500/70 hover:bg-chirp-subtle hover:text-foreground active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-                title="Click to insert into message input"
+                className="rounded-lg border border-chirp-line px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-chirp-subtle disabled:opacity-50"
+                title="Insert into message"
               >
-                <span className="mt-0.5 text-chirp-accent group-hover:scale-110 transition-transform">
-                  💡
-                </span>
-                <span className="flex-1 line-clamp-3 leading-snug font-normal">
+                <span className="leading-snug">
                   {item}
                 </span>
               </button>

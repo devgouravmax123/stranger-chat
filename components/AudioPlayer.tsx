@@ -344,8 +344,8 @@ export default function AudioPlayer({
         onClick={togglePlay}
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base font-bold transition transform active:scale-95 ${
           isMe
-            ? "bg-chirp-accent text-white hover:bg-indigo-800"
-            : "bg-zinc-900 text-white hover:bg-zinc-800"
+            ? "bg-chirp-action text-white hover:bg-chirp-action-hover"
+            : "bg-foreground text-background hover:opacity-85"
         }`}
         aria-label={isPlaying ? "Pause voice note" : "Play voice note"}
       >
@@ -373,14 +373,12 @@ export default function AudioPlayer({
 
           {/* BACKGROUND TRACK */}
           <div
-            className={`h-2 w-full rounded-full overflow-hidden ${
-              isMe ? "bg-indigo-200" : "bg-zinc-200"
-            }`}
+            className="h-2 w-full rounded-full overflow-hidden bg-chirp-line"
           >
             {/* PROGRESS FILL */}
             <div
               className={`h-full transition-all duration-75 ${
-                isMe ? "bg-chirp-accent" : "bg-zinc-900"
+                isMe ? "bg-chirp-accent" : "bg-chirp-muted"
               }`}
               style={{ width: `${progressPercent}%` }}
             />
@@ -401,8 +399,8 @@ export default function AudioPlayer({
         onClick={toggleSpeed}
         className={`rounded-lg px-1.5 py-0.5 text-[11px] font-semibold transition ${
           isMe
-            ? "bg-white/75 text-chirp-accent hover:bg-white"
-            : "bg-zinc-200 text-zinc-700 hover:bg-zinc-300"
+            ? "bg-chirp-panel text-chirp-accent hover:bg-chirp-subtle"
+            : "bg-chirp-panel text-chirp-muted hover:bg-background"
         }`}
         title="Playback Speed"
       >

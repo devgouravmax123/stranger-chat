@@ -1,6 +1,5 @@
 "use client";
 
-import { MessageCircle } from "lucide-react";
 import { useState, useRef, useCallback, useEffect } from "react";
 import AudioPlayer from "./AudioPlayer";
 import ImageLightboxModal from "./ImageLightboxModal";
@@ -136,7 +135,7 @@ export default function MessageList({
       case "delivered":
         return <span className="text-[10px] text-chirp-muted tracking-tight" title="Delivered">✓✓</span>;
       case "seen":
-        return <span className="text-[10px] text-sky-400 font-bold tracking-tight" title="Seen">✓✓</span>;
+        return <span className="text-[10px] text-chirp-accent font-bold tracking-tight" title="Seen">✓✓</span>;
       default:
         return null;
     }
@@ -158,7 +157,6 @@ export default function MessageList({
     >
       {messages.length === 0 ? (
         <div className="h-full flex flex-col items-center justify-center text-center p-6 text-chirp-muted">
-          <span className="chirp-icon-tile mb-4"><MessageCircle size={21} /></span>
           <p className="text-sm font-semibold text-foreground">No messages yet</p>
           <p className="text-xs text-chirp-muted mt-1 max-w-xs">
             Send a message to start the conversation.
@@ -188,7 +186,7 @@ export default function MessageList({
               >
                 {/* MESSAGE BUBBLE */}
                 <div
-                  className={`rounded-2xl transition-all shadow-sm ${
+                  className={`rounded-xl ${
                     isDeleted
                       ? "bg-chirp-subtle text-chirp-muted italic px-4 py-2 text-xs border border-chirp-line"
                       : message.type === "audio"
@@ -203,7 +201,7 @@ export default function MessageList({
                     <div
                       className={`mb-2 rounded-xl p-2 text-xs border-l-2 ${
                         isMe
-                          ? "bg-white/65 border-indigo-400 text-foreground"
+                          ? "bg-chirp-panel border-chirp-accent text-foreground"
                           : "bg-chirp-panel border-indigo-500 text-foreground"
                       }`}
                     >
@@ -237,7 +235,7 @@ export default function MessageList({
                       <div className="flex flex-col gap-1.5">
                         <div
                           onClick={() => setLightboxImage(message.imageUrl || null)}
-                          className="relative max-w-[260px] max-h-[260px] overflow-hidden rounded-xl cursor-pointer group/img shadow-sm"
+                          className="relative max-w-[260px] max-h-[260px] overflow-hidden rounded-xl cursor-pointer group/img"
                         >
                           <img
                             src={message.imageUrl}
@@ -293,7 +291,7 @@ export default function MessageList({
                         type="button"
                         onClick={(e) => { e.stopPropagation(); onReplyMessage(message); setLongPressActionId(null); }}
                         aria-label="Reply to this message"
-                        className="h-7 w-7 rounded-full bg-chirp-subtle hover:bg-chirp-subtle text-foreground hover:text-foreground flex items-center justify-center text-xs shadow-sm transition border border-chirp-line"
+                        className="h-7 w-7 rounded-full bg-chirp-subtle hover:bg-chirp-subtle text-foreground hover:text-foreground flex items-center justify-center text-xs transition-colors border border-chirp-line"
                         title="Reply"
                       >
                         ↩
@@ -310,7 +308,7 @@ export default function MessageList({
                           );
                         }}
                         aria-label="React to this message"
-                        className="h-7 w-7 rounded-full bg-chirp-subtle hover:bg-chirp-subtle text-foreground hover:text-foreground flex items-center justify-center text-xs shadow-sm transition border border-chirp-line"
+                        className="h-7 w-7 rounded-full bg-chirp-subtle hover:bg-chirp-subtle text-foreground hover:text-foreground flex items-center justify-center text-xs transition-colors border border-chirp-line"
                         title="React"
                       >
                         😊
@@ -322,7 +320,7 @@ export default function MessageList({
                         type="button"
                         onClick={(e) => { e.stopPropagation(); onDeleteMessage(message.id!); setLongPressActionId(null); }}
                         aria-label="Delete this message"
-                        className="h-7 w-7 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-700 flex items-center justify-center text-xs shadow-sm transition border border-rose-200"
+                        className="h-7 w-7 rounded-full bg-chirp-error-surface hover:bg-chirp-error-surface text-chirp-error hover:text-chirp-error flex items-center justify-center text-xs transition-colors border border-chirp-error-line"
                         title="Delete"
                       >
                         🗑
@@ -383,8 +381,8 @@ export default function MessageList({
                         }
                         className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition ${
                           hasReacted
-                            ? "border-blue-500 bg-blue-50 text-blue-700 font-bold"
-                            : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
+                            ? "border-chirp-accent bg-chirp-tint text-chirp-accent font-bold"
+                            : "border-chirp-line bg-chirp-panel text-chirp-muted hover:bg-chirp-subtle"
                         }`}
                       >
                         <span>{emoji}</span>

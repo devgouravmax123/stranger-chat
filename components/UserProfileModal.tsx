@@ -1,4 +1,6 @@
 "use client";
+
+import { UserRound, X } from "lucide-react";
 import { formatGoal } from "@/lib/interests";
 
 type UserProfile = {
@@ -53,11 +55,11 @@ export default function UserProfileModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="user-profile-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl bg-chirp-panel border border-chirp-line shadow-2xl text-foreground"
+        className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden chirp-card"
         onClick={(event) => event.stopPropagation()}
       >
         {/* HEADER */}
@@ -69,10 +71,10 @@ export default function UserProfileModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-chirp-subtle text-base text-chirp-muted hover:bg-chirp-subtle hover:text-foreground"
+            className="chirp-icon-button"
             aria-label="Close profile"
           >
-            ✕
+            <X size={18} />
           </button>
         </div>
 
@@ -80,8 +82,8 @@ export default function UserProfileModal({
         <div className="px-5 sm:px-6 py-5 overflow-y-auto flex-1">
           {/* AVATAR */}
           <div className="flex justify-center">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-chirp-line bg-chirp-subtle text-5xl shadow-inner">
-              {user.avatar || "👤"}
+            <div className="chirp-avatar h-16! w-16! text-3xl!">
+              {user.avatar || <UserRound size={24} aria-hidden="true" />}
             </div>
           </div>
 
@@ -96,7 +98,7 @@ export default function UserProfileModal({
           {matchScore !== null && matchScore !== undefined && (
             <div className="mt-4 flex items-center justify-between rounded-xl bg-chirp-tint border border-chirp-line px-4 py-2.5">
               <span className="text-xs font-semibold text-chirp-accent flex items-center gap-1.5">
-                <span>✨</span> Match Compatibility
+                Match compatibility
               </span>
               <span className="text-sm font-bold text-chirp-accent">
                 {Math.round(matchScore)}%
@@ -108,13 +110,11 @@ export default function UserProfileModal({
           {onAddFriend && (
             <div className="mt-3">
               {isAlreadyFriend ? (
-                <div className="w-full text-center bg-chirp-tint border border-chirp-line text-chirp-accent py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
-                  <span>✓</span>
+                <div className="text-sm text-chirp-muted">
                   <span>Already Friends</span>
                 </div>
               ) : friendRequestSent ? (
-                <div className="w-full text-center bg-emerald-50 border border-emerald-200 text-emerald-800 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
-                  <span>✓</span>
+                <div className="text-sm text-chirp-success">
                   <span>Friend request sent</span>
                 </div>
               ) : (
@@ -122,9 +122,8 @@ export default function UserProfileModal({
                   type="button"
                   onClick={onAddFriend}
                   disabled={isSendingFriendRequest}
-                  className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-xl text-xs font-semibold transition disabled:bg-chirp-subtle disabled:text-chirp-muted disabled:cursor-not-allowed shadow-xs flex items-center justify-center gap-1.5 active:scale-98"
+                  className="chirp-button chirp-button-accent w-full"
                 >
-                  <span>👥</span>
                   <span>{isSendingFriendRequest ? "Sending request..." : "Add Friend"}</span>
                 </button>
               )}
@@ -132,9 +131,9 @@ export default function UserProfileModal({
           )}
 
           {/* DETAILS */}
-          <div className="mt-6 space-y-2.5">
+          <div className="mt-6 divide-y divide-chirp-line">
             {/* AGE */}
-            <div className="flex items-center justify-between rounded-xl bg-background border border-chirp-line px-4 py-2.5">
+            <div className="flex items-center justify-between gap-4 py-2">
               <span className="text-xs font-medium text-chirp-muted">
                 Age
               </span>
@@ -144,7 +143,7 @@ export default function UserProfileModal({
             </div>
 
             {/* GENDER */}
-            <div className="flex items-center justify-between rounded-xl bg-background border border-chirp-line px-4 py-2.5">
+            <div className="flex items-center justify-between gap-4 py-2">
               <span className="text-xs font-medium text-chirp-muted">
                 Gender
               </span>
@@ -154,7 +153,7 @@ export default function UserProfileModal({
             </div>
 
             {/* LANGUAGE */}
-            <div className="flex items-center justify-between rounded-xl bg-background border border-chirp-line px-4 py-2.5">
+            <div className="flex items-center justify-between gap-4 py-2">
               <span className="text-xs font-medium text-chirp-muted">
                 Language
               </span>
@@ -164,7 +163,7 @@ export default function UserProfileModal({
             </div>
 
             {/* LOOKING FOR */}
-            <div className="flex items-center justify-between rounded-xl bg-background border border-chirp-line px-4 py-2.5">
+            <div className="flex items-center justify-between gap-4 py-2">
               <span className="text-xs font-medium text-chirp-muted">
                 Looking for
               </span>
@@ -176,7 +175,7 @@ export default function UserProfileModal({
 
           {/* INTERESTS */}
           <div className="mt-5">
-            <p className="mb-2 text-xs font-medium text-chirp-muted uppercase tracking-wider">
+            <p className="mb-2 text-xs font-medium text-chirp-muted">
               Interests
             </p>
 
@@ -204,7 +203,7 @@ export default function UserProfileModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-full rounded-xl bg-chirp-subtle border border-chirp-line px-4 py-2.5 text-sm font-medium text-foreground hover:bg-chirp-subtle transition"
+            className="chirp-button chirp-button-outline w-full"
           >
             Close
           </button>
